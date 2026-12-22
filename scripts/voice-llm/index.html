@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>jHive · Voice lab</title>
+  <link rel="icon" href="/jhive.svg">
+  <link rel="stylesheet" href="/room.css">
+  <script type="module" src="/room.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="/jhive.svg" alt="" width="34" height="34">jHive <span>Voice lab</span></div>
+    <div class="status"><span id="model">Checking local model…</span><button id="info">How it works</button></div>
+  </header>
+
+  <main>
+    <div class="intro">
+      <h1>Hear the swarm</h1>
+      <p>Pick a scene or connect to a local room. Give the particles a voice.</p>
+    </div>
+
+    <div class="studio">
+      <section class="stage" aria-label="Swarm">
+        <canvas id="field" width="960" height="600" aria-label="Particle view"></canvas>
+        <div class="over">
+          <span id="source">Illustration</span>
+          <button id="pause" aria-label="Pause motion" title="Pause motion">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4h3v12H5zm7 0h3v12h-3z"/></svg>
+          </button>
+        </div>
+        <div class="scene">
+          <div id="signal"></div>
+          <h2 id="title">Neon galaxy</h2>
+          <p id="description">vortex · neon</p>
+        </div>
+      </section>
+      <section class="speaker" aria-label="Local narrator">
+        <div class="speaker-head">
+          <h2>Narrator</h2>
+          <span id="phase" role="status">Ready</span>
+        </div>
+        <canvas id="wave" width="720" height="130" aria-hidden="true"></canvas>
+        <p id="caption" aria-live="polite">Let the model describe this scene in its own voice.</p>
+        <div id="details"></div>
+        <div class="buttons">
+          <button class="primary" id="speak" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>
+            <span>Speak scene</span>
+          </button>
+          <button id="replay" hidden>Replay</button>
+          <a id="download" download="jhive-voice.wav" hidden>Save WAV</a>
+        </div>
+        <audio id="audio" preload="auto"></audio>
+      </section>
+    </div>
+
+    <section class="control" aria-label="Scene source">
+      <div id="examples" role="group" aria-label="Illustrated scenes">
+        <button data-example="0" aria-pressed="true"><i></i>Galaxy</button>
+        <button data-example="1" aria-pressed="false"><i></i>Java</button>
+        <button data-example="2" aria-pressed="false"><i></i>Freeze</button>
+      </div>
+      <form id="command" hidden>
+        <label for="prompt">Scene</label>
+        <input id="prompt" maxlength="120" value="spin like a galaxy" required>
+        <button id="send" disabled>Send</button>
+      </form>
+      <form id="join">
+        <label for="port">Local port</label>
+        <input id="port" type="number" min="1" max="65535" value="8080" required>
+        <button id="connect">Connect to jHive</button>
+      </form>
+    </section>
+    <p id="feedback" role="status">Examples run without a jHive server. Sound starts only when you ask.</p>
+    <p id="room-caption" hidden><strong>Room commentary</strong> <span></span></p>
+  </main>
+
+  <dialog id="help" aria-labelledby="help-title">
+    <form method="dialog"><button>Close</button></form>
+    <h2 id="help-title">One scene, two models</h2>
+    <p>The examples are browser illustrations. Connect to a local jHive server to see real particle frames. This tab becomes one player.</p>
+    <p><b>Direct the swarm.</b> With jHive’s language model ready, send an instruction. LangChain4j and jinfer turn it into a shared scene. The room may also broadcast its own text commentary.</p>
+    <p><b>Speak the scene.</b> Only the mood, colour and displayed word go to the local voice process. LFM3-Omni generates a new caption and speech together. It never uses a microphone.</p>
+    <p><b>Stop</b> cancels a request or halts playback. Replay uses the same clip. Changing scenes or leaving clears the clip. Timings cover model work, including the first audio chunk. Playback waits for a complete reply.</p>
+    <p>With the voice process in captions mode you can still explore scenes and read room commentary.</p>
+  </dialog>
+</body>
+</html>
