@@ -1,0 +1,7 @@
+target/
+*.aot
+*.aot.config
+*.log
+.idea/
+.vscode/
+node_modules/

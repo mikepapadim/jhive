@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>io.github.mikepapadim</groupId>
+  <artifactId>jhive</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <name>jHive</name>
+  <description>A multiplayer GPU playground in one JVM</description>
+  <properties>
+    <maven.compiler.release>25</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <quarkus.version>4.0.2</quarkus.version>
+    <jitnn.version>0.3.0</jitnn.version>
+    <jinfer.version>0.4.1</jinfer.version>
+    <langchain4j.version>1.24.0</langchain4j.version>
+    <surefire.version>3.5.4</surefire.version>
+    <skipITs>true</skipITs>
+  </properties>
+  <dependencyManagement>
+    <dependencies>
+      <dependency><groupId>io.quarkus.platform</groupId><artifactId>quarkus-bom</artifactId><version>${quarkus.version}</version><type>pom</type><scope>import</scope></dependency>
+      <dependency><groupId>ai.beestream</groupId><artifactId>jitnn-bom</artifactId><version>${jitnn.version}</version><type>pom</type><scope>import</scope></dependency>
+      <dependency><groupId>com.qxotic</groupId><artifactId>jinfer-bom</artifactId><version>${jinfer.version}</version><type>pom</type><scope>import</scope></dependency>
+      <dependency><groupId>dev.langchain4j</groupId><artifactId>langchain4j-bom</artifactId><version>${langchain4j.version}</version><type>pom</type><scope>import</scope></dependency>
+    </dependencies>
+  </dependencyManagement>
+  <dependencies>
+    <!-- Web -->
+    <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-rest-jackson</artifactId></dependency>
+    <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-websockets-next</artifactId></dependency>
+    <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-smallrye-health</artifactId></dependency>
+    <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-micrometer-registry-prometheus</artifactId></dependency>
+    <!-- GPU: TornadoVM from Maven Central, no SDK -->
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-api</artifactId></dependency>
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-runtime</artifactId></dependency>
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-drivers-cuda</artifactId></dependency>
+    <!-- jitNN's code refers to every TornadoVM library module -->
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-cublas</artifactId></dependency>
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-cudnn</artifactId></dependency>
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-cufft</artifactId></dependency>
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-cusparse</artifactId></dependency>
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-cutlass</artifactId></dependency>
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-mlx</artifactId></dependency>
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-nccl</artifactId></dependency>
+    <dependency><groupId>ai.beestream</groupId><artifactId>jitnn-nn</artifactId></dependency>
+    <!-- LLM, in process, on the CPU -->
+    <dependency><groupId>com.qxotic</groupId><artifactId>jinfer-langchain4j</artifactId></dependency>
+    <dependency><groupId>com.qxotic</groupId><artifactId>jinfer-lfm2</artifactId></dependency>
+    <dependency><groupId>com.qxotic</groupId><artifactId>jam-native</artifactId><scope>runtime</scope></dependency>
+    <!-- Tests -->
+    <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-junit5</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>io.rest-assured</groupId><artifactId>rest-assured</artifactId><scope>test</scope></dependency>
+  </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>io.quarkus.platform</groupId><artifactId>quarkus-maven-plugin</artifactId><version>${quarkus.version}</version><extensions>true</extensions>
+        <executions><execution><goals><goal>build</goal><goal>generate-code</goal></goals></execution></executions>
+      </plugin>
+      <plugin><artifactId>maven-compiler-plugin</artifactId><version>3.14.1</version><configuration><parameters>true</parameters></configuration></plugin>
+      <plugin>
+        <artifactId>maven-surefire-plugin</artifactId><version>${surefire.version}</version>
+        <configuration><argLine>--enable-native-access=ALL-UNNAMED</argLine><systemPropertyVariables><java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager></systemPropertyVariables></configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>
