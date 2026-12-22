@@ -76,6 +76,88 @@ public final class Gravity {
         spectrum.set(i + 1, re * gim + im * gre);
     }
 
+    // The same three steps as ordinary kernels, for every GPU that has neither library: Apple, AMD, Intel.
+    // A work-group transforms one line in its local memory, with one thread for each butterfly.
+
+    public static void localRowsForward(KernelContext ctx, FloatArray field, FloatArray spectrum) {
+        float[] line = ctx.allocateFloatLocalArray(4 * COLS);
+        int first = ctx.groupIdx * COLS + ctx.localIdx;
+        read(line, ctx.localIdx, field, first);
+        read(line, ctx.localIdx + COLS / 2, field, first + COLS / 2);
+        int from = transform(ctx, line, 0, COLS, -1.0f);
+        write(line, from + ctx.localIdx, spectrum, first);
+        write(line, from + ctx.localIdx + COLS / 2, spectrum, first + COLS / 2);
+    }
+
+    public static void localColumns(KernelContext ctx, FloatArray spectrum, FloatArray green) {
+        float[] line = ctx.allocateFloatLocalArray(4 * ROWS);
+        int first = ctx.localIdx * COLS + ctx.groupIdx;
+        int second = first + ROWS / 2 * COLS;
+        read(line, ctx.localIdx, spectrum, first);
+        read(line, ctx.localIdx + ROWS / 2, spectrum, second);
+        int from = transform(ctx, line, 0, ROWS, -1.0f);
+        multiply(line, from + ctx.localIdx, green, first);
+        multiply(line, from + ctx.localIdx + ROWS / 2, green, second);
+        from = transform(ctx, line, from, ROWS, 1.0f);
+        write(line, from + ctx.localIdx, spectrum, first);
+        write(line, from + ctx.localIdx + ROWS / 2, spectrum, second);
+    }
+
+    public static void localRowsInverse(KernelContext ctx, FloatArray spectrum, FloatArray field) {
+        float[] line = ctx.allocateFloatLocalArray(4 * COLS);
+        int first = ctx.groupIdx * COLS + ctx.localIdx;
+        read(line, ctx.localIdx, spectrum, first);
+        read(line, ctx.localIdx + COLS / 2, spectrum, first + COLS / 2);
+        int from = transform(ctx, line, 0, COLS, 1.0f);
+        write(line, from + ctx.localIdx, field, first);
+        write(line, from + ctx.localIdx + COLS / 2, field, first + COLS / 2);
+    }
+
+    /** Stockham's FFT: each pass moves the line from one half of local memory to the other. Returns the half it ends in. */
+    private static int transform(KernelContext ctx, float[] line, int start, int n, float sign) {
+        int from = start;
+        int i = ctx.localIdx;
+        for (int half = 1; half < n; half *= 2) {
+            ctx.localBarrier();
+            int to = n - from;
+            int k = i & (half - 1);
+            float angle = sign * TornadoMath.floatPI() * k / half;
+            float cos = TornadoMath.cos(angle);
+            float sin = TornadoMath.sin(angle);
+            int a = 2 * (from + i);
+            int b = a + n;
+            float re = line[b] * cos - line[b + 1] * sin;
+            float im = line[b] * sin + line[b + 1] * cos;
+            int out = 2 * (to + 2 * i - k);
+            line[out] = line[a] + re;
+            line[out + 1] = line[a + 1] + im;
+            line[out + 2 * half] = line[a] - re;
+            line[out + 2 * half + 1] = line[a + 1] - im;
+            from = to;
+        }
+        ctx.localBarrier();
+        return from;
+    }
+
+    private static void read(float[] line, int at, FloatArray source, int cell) {
+        line[2 * at] = source.get(2 * cell);
+        line[2 * at + 1] = source.get(2 * cell + 1);
+    }
+
+    private static void write(float[] line, int at, FloatArray target, int cell) {
+        target.set(2 * cell, line[2 * at]);
+        target.set(2 * cell + 1, line[2 * at + 1]);
+    }
+
+    private static void multiply(float[] line, int at, FloatArray green, int cell) {
+        float re = line[2 * at];
+        float im = line[2 * at + 1];
+        float gre = green.get(2 * cell);
+        float gim = green.get(2 * cell + 1);
+        line[2 * at] = re * gre - im * gim;
+        line[2 * at + 1] = re * gim + im * gre;
+    }
+
     /** The potential at a point, interpolated between the four nearest cell centres. */
     static float potential(FloatArray field, float x, float y) {
         float mx = TornadoMath.max(x * RESOLUTION - 0.5f, 0.0f);

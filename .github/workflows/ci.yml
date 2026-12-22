@@ -25,3 +25,25 @@ jobs:
           up() { timeout 60 sh -c 'until curl -sf localhost:8080/q/health/ready; do sleep 0.2; done'; }
           java $flags -XX:AOTCacheOutput=jhive.aot -jar quarkus-run.jar & up; kill $!; wait $! || true
           java $flags -XX:AOTCache=jhive.aot -XX:AOTMode=on -jar quarkus-run.jar & up; kill $!
+
+  # Apple silicon: the same kernels, compiled to Metal.
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      - run: mvn -B package
+      - name: Compare the Metal swarm with the CPU swarm
+        run: mvn -B test -Dgroups=gpu -DexcludedGroups= -Dtest=SwarmTest
+      - name: Start on the GPU
+        run: |
+          java --enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector -XX:+UseCompactObjectHeaders \
+            -Djhive.llm.enabled=false -Djhive.learn.enabled=false -Djhive.particles=131072 -jar target/quarkus-app/quarkus-run.jar > app.log 2>&1 &
+          for i in $(seq 60); do grep -q 'Swarm live' app.log && break; sleep 1; done
+          sleep 5; curl -s localhost:8080/q/metrics | grep step_seconds || true
+          cat app.log; grep 'Swarm live' app.log | grep -q 'Java FFT on the GPU'

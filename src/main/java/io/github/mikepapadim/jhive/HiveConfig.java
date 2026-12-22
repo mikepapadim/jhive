@@ -1,7 +1,9 @@
 package io.github.mikepapadim.jhive;
 
+import io.github.mikepapadim.jhive.gpu.GpuSwarm;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
+import java.util.Optional;
 
 @ConfigMapping(prefix = "jhive")
 public interface HiveConfig {
@@ -17,6 +19,9 @@ public interface HiveConfig {
     /** False simulates on the CPU even when there is a GPU. */
     @WithDefault("true")
     boolean gpu();
+
+    /** Allows only one way to compute gravity: mathdx-tile, cufft or kernels. By default the fastest that works. */
+    Optional<GpuSwarm.Solver> solver();
 
     @WithDefault("30")
     int fps();

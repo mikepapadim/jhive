@@ -21,6 +21,7 @@ import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -48,6 +49,7 @@ public class Hive {
     private volatile Scene scene = Scene.DEFAULT;
     private volatile long sceneUntil = Long.MAX_VALUE;
     private volatile Map<String, Object> engine = Map.of("t", "engine", "state", "compiling");
+    private static final boolean MAC = System.getProperty("os.name").startsWith("Mac");
     private volatile String generatedKernel = "";
     private Thread thread;
 
@@ -65,6 +67,7 @@ public class Hive {
         // TornadoVM caches compiled kernels under its home, which would otherwise be a shared SDK folder.
         Path home = Path.of(System.getProperty("user.home"), ".jhive", "tornado");
         System.getProperties().putIfAbsent("tornado.home", home.toString());
+        System.getProperties().putIfAbsent("tornado.enabled.backends", MAC ? "metal" : "cuda");
         System.getProperties().putIfAbsent(GpuSwarm.PRINT_TO, home.resolve("swarm-" + ProcessHandle.current().pid() + ".cu").toString());
         running = true;
         thread = Thread.ofPlatform().name("jhive-swarm").daemon().start(this::run);
@@ -143,17 +146,27 @@ public class Hive {
         return announce(new CpuSwarm(config.cpuParticles()));
     }
 
+    /** Tries the ways to compute gravity that this machine may support, fastest first. */
     private Swarm openGpu() {
-        Path nvcc = toolkit("nvcc", "toolkit/bin/nvcc");
-        Path mathDx = toolkit("mathdx.home", "mathdx-tile");
-        if (nvcc != null && mathDx != null) {
+        var solvers = new ArrayList<GpuSwarm.Solver>();
+        if (!MAC) {
+            Path nvcc = toolkit("nvcc", "toolkit/bin/nvcc");
+            Path mathDx = toolkit("mathdx.home", "mathdx-tile");
+            if (nvcc != null && mathDx != null) {
+                solvers.add(GpuSwarm.Solver.MATHDX_TILE);
+            }
+            solvers.add(GpuSwarm.Solver.CUFFT);
+        }
+        solvers.add(GpuSwarm.Solver.KERNELS);
+        config.solver().ifPresent(only -> solvers.retainAll(List.of(only)));
+        for (var solver : solvers.subList(0, Math.max(0, solvers.size() - 1))) {
             try {
-                return new GpuSwarm(config.particles(), GpuSwarm.Solver.MATHDX_TILE);
+                return new GpuSwarm(config.particles(), solver);
             } catch (RuntimeException | Error e) {
-                Log.warnf("MathDx Tile is installed but did not work (%s): using cuFFT", e);
+                Log.warnf("%s did not work here (%s): trying the next solver", solver, e);
             }
         }
-        return new GpuSwarm(config.particles(), GpuSwarm.Solver.CUFFT);
+        return new GpuSwarm(config.particles(), solvers.getLast());
     }
 
     /** Points a TornadoVM setting at a tool that scripts/install-mathdx.sh installed, unless it is set already. */
@@ -171,7 +184,7 @@ public class Hive {
         generatedKernel = swarm.generatedKernel();
         long uptime = ManagementFactory.getRuntimeMXBean().getUptime();
         Log.infof("Swarm live: %,d particles on %s, gravity by %s, %d ms after JVM start", swarm.count(), swarm.device(), swarm.solver(), uptime);
-        engine = Map.of("t", "engine", "state", "live", "device", swarm.device(), "gpu", swarm.gpu(), "solver", swarm.solver(), "particles", swarm.count(), "firstFrameMs", uptime);
+        engine = Map.of("t", "engine", "state", "live", "device", swarm.device(), "language", swarm.language(), "gpu", swarm.gpu(), "solver", swarm.solver(), "particles", swarm.count(), "firstFrameMs", uptime);
         broadcast.send(engine);
         // Only now, so that compiling the network does not delay the first frame.
         learner.start();

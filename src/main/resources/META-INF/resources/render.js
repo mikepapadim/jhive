@@ -64,17 +64,26 @@ export class Renderer {
     const gl = this.gl = canvas.getContext('webgl2', {antialias: false, alpha: false});
     if (!gl) throw new Error('This page needs WebGL 2.');
     this.canvas = canvas;
-    this.float = !!gl.getExtension('EXT_color_buffer_float');
-    this.programs = {field: this.program(FIELD), blur: this.program(BLUR), final: this.program(FINAL)};
-    gl.bindVertexArray(gl.createVertexArray());
+    this.prepare();
     this.palette = PALETTES.aurora.map(c => [...c]);
     this.target = PALETTES.aurora;
     this.arrived = 0; this.gap = 33;
     addEventListener('resize', () => this.resize());
+    // A GPU reset takes every program and texture away. Without preventDefault the browser never gives a context back.
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.fields = this.scene = this.bloom = null; });
+    canvas.addEventListener('webglcontextrestored', () => { this.prepare(); if (this.w) this.setSize(this.w, this.h); });
+  }
+  prepare() {
+    const gl = this.gl;
+    if (gl.isContextLost()) return;
+    this.float = !!gl.getExtension('EXT_color_buffer_float');
+    this.programs = {field: this.program(FIELD), blur: this.program(BLUR), final: this.program(FINAL)};
+    gl.bindVertexArray(gl.createVertexArray());
   }
   setSize(w, h) {
     const gl = this.gl;
     this.w = w; this.h = h; this.pixels = new Uint8Array(w*h*2);
+    if (gl.isContextLost()) return;
     this.fields = [0, 1].map(() => {
       const t = this.texture();
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, w, h, 0, gl.RG, gl.UNSIGNED_BYTE, new Uint8Array(w*h*2));
@@ -84,6 +93,7 @@ export class Renderer {
   }
   setPalette(name) { this.target = PALETTES[name] || PALETTES.aurora; }
   frame(planes) {
+    if (!this.fields) return;
     const n = this.w*this.h, out = this.pixels, gl = this.gl;
     for (let i = 0; i < n; i++) { out[2*i] = planes[i]; out[2*i+1] = planes[n+i]; }
     this.fields.reverse();

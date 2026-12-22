@@ -29,7 +29,9 @@ public final class GpuSwarm extends Swarm {
         /** Tile kernels with cuFFTDx linked in: needs CUDA 13.5 and the MathDx Tile package. */
         MATHDX_TILE("cuFFTDx in CUDA Tile kernels"),
         /** Calls into the cuFFT library, which every CUDA toolkit has. */
-        CUFFT("cuFFT");
+        CUFFT("cuFFT"),
+        /** An FFT written in Java as ordinary kernels: runs on every GPU that TornadoVM supports. */
+        KERNELS("a Java FFT on the GPU");
 
         private final String label;
 
@@ -84,6 +86,14 @@ public final class GpuSwarm extends Swarm {
                         .libraryTask("inverse", CuFft::cufftInverse2dC2C, spectrum, field, Gravity.ROWS, Gravity.COLS);
                 grids.addWorkerGrid("swarm.convolve", new WorkerGrid1D(Gravity.CELLS));
             }
+            case KERNELS -> {
+                graph.task("rowsForward", Gravity::localRowsForward, context, field, spectrum)
+                        .task("columns", Gravity::localColumns, context, spectrum, green)
+                        .task("rowsInverse", Gravity::localRowsInverse, context, spectrum, field);
+                grids.addWorkerGrid("swarm.rowsForward", lines(Gravity.ROWS, Gravity.COLS));
+                grids.addWorkerGrid("swarm.columns", lines(Gravity.COLS, Gravity.ROWS));
+                grids.addWorkerGrid("swarm.rowsInverse", lines(Gravity.ROWS, Gravity.COLS));
+            }
         }
         graph.task("step", SwarmKernels::step, context, particles, segments, attractors, params, field, accum, mass, WIDTH, HEIGHT)
                 .task("resolve", SwarmKernels::resolve, context, accum, params, frame, PIXELS)
@@ -108,6 +118,13 @@ public final class GpuSwarm extends Swarm {
         return grid;
     }
 
+    /** One work-group for each line, with a thread for every two of its values. */
+    private static WorkerGrid lines(int count, int length) {
+        var grid = new WorkerGrid1D(count * length / 2);
+        grid.setLocalWork(length / 2, 1, 1);
+        return grid;
+    }
+
     /** Takes the first step, during which TornadoVM compiles the kernels, and keeps the source it prints. */
     private String compile() {
         String file = System.getProperty(PRINT_TO);
@@ -128,6 +145,16 @@ public final class GpuSwarm extends Swarm {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    @Override
+    public String language() {
+        return switch (plan.getDevice(0).getTornadoVMBackend()) {
+            case METAL -> "Metal Shading Language";
+            case CUDA -> "CUDA C";
+            case HIP -> "HIP C++";
+            default -> "OpenCL C";
+        };
     }
 
     @Override
