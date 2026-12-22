@@ -73,8 +73,10 @@ docker build -t jhive . && docker run --rm --gpus all -p 8080:8080 jhive
 
 ## Good to know
 
+- [How we built it](https://www.tornadovm.org/blogs/jhive-a-million-particles-a-neural-network-and-an-llm-in-one-jvm): the GPU kernels, the gravity and two JVM surprises, on the TornadoVM blog.
 - [The modern Java in jHive](docs/MODERN_JAVA.md) shows which recent Java feature is used where, and why.
-- The LLM is small. Its scenes are always valid, but it often misreads an unusual request.
+- The LLM is small. Its scenes are always valid, but it can misread an unusual request: it got 50 of our 60 test commands right.
+- For a smaller download (380 MB instead of 730 MB), add `-Djhive.llm.model=LiquidAI/LFM2.5-350M-GGUF:Q8_0`. That model got 47 of the 60 right.
 - There are no accounts and no moderation. Run it on a network you trust.
 - Linux with an NVIDIA GPU is tested most. Apple silicon runs through Metal in CI, on GitHub's virtual Macs, but nobody has tried it on a real Mac yet.
 - "Model does not exist, or is gated" usually means an expired Hugging Face token. Start with `HF_TOKEN_PATH=/dev/null`.
