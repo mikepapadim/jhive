@@ -30,6 +30,8 @@ jbang jhive@mikepapadim/jhive
 
 Open <http://localhost:8080> and send your machine's address to a colleague on the same network. JBang asks once whether you trust this repository. The first start downloads the app (30 MB), a language model (about 730 MB) and MNIST. Add `--no-llm` to skip the model, or `--cpu` to run a smaller swarm without a GPU.
 
+New here? Click **▶ Show me** and jHive plays itself for about half a minute; any click or key stops it.
+
 Some things to try: choose **Push** to scatter the dots, teach the network a star, a bolt or a smile, or type "spin like a pink galaxy". Everything also works when you are alone in the room.
 
 ## How it works
