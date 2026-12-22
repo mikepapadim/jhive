@@ -1,4 +1,4 @@
-<h1 align="center">jHive</h1>
+<h1 align="center">jHive: Java for the AI-native stack</h1>
 
 <p align="center"><strong>A million particles, a neural network and an LLM, shared live by everyone in the room.<br>One JVM. All Java. No Python, no cloud API.</strong></p>
 
