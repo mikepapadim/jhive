@@ -22,8 +22,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -77,6 +79,8 @@ public class Learner {
     /** Training steps the imagination still has to do; it waits for the brain. */
     private int dreaming;
     private int dreams = 1;
+    /** Taught classes that the imagination has practised. */
+    private final Set<Integer> practised = new HashSet<>();
     private float loss;
     private float accuracy = -1;
 
@@ -197,6 +201,9 @@ public class Learner {
         fillBatch(images, labels);
         gpu.take(() -> imagination.train(images, labels, (float) dreaming / dreams, random));
         dreaming--;
+        if (dreaming == 0) {
+            IntStream.range(0, CLASSES.size()).filter(c -> !lessons.get(c).isEmpty()).forEach(practised::add);
+        }
         if (dreaming % 100 == 0) {
             report();
         }
@@ -205,7 +212,7 @@ public class Learner {
     private void report() {
         // Halfway through, its pictures are readable.
         boolean ready = steps > 0 && dreaming <= Math.max(DREAMS_PER_LESSON, config.learn().imagineSteps() / 2);
-        var known = IntStream.range(0, CLASSES.size()).filter(c -> ready && (digits != null && c < 10 || !lessons.get(c).isEmpty())).boxed().toList();
+        var known = IntStream.range(0, CLASSES.size()).filter(c -> ready && (digits != null && c < 10 || practised.contains(c))).boxed().toList();
         status = Map.of("t", "brain", "state", pending > 0 ? "learning" : "ready", "loss", loss, "steps", steps, "accuracy", accuracy,
                 "device", JitnnRuntime.device(), "taught", lessons.stream().map(Deque::size).toList(), "imagines", known);
         broadcast.send(status);
