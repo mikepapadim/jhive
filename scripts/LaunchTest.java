@@ -76,6 +76,8 @@ class LaunchTest {
         check(parsed.app().equals(Path.of("local build")) && !parsed.aot(), "local build or AOT flag");
         check(parsed.vmArgs().equals(List.of("-Djhive.gpu=false", "-Djhive.llm.enabled=false",
                 "-Dexample=value", "-Xmx512m", "-Dquarkus.http.port=18200")), "VM arguments");
+        check(Launch.modules(defaults.vmArgs()).contains("jdk.incubator.vector"), "the language model needs the Vector API");
+        check(Launch.modules(parsed.vmArgs()).isEmpty(), "Vector API without the language model");
         for (String[] bad : new String[][] {{"--unknown"}, {"--app"}, {"--port"}, {"--port", "--cpu"},
                 {"--app", "--no-llm"}, {"--port", "abc"}, {"--port", "65536"}, {"--port", "-1"}}) {
             try {

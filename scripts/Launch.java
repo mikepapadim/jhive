@@ -86,9 +86,11 @@ class Launch {
         app = app.toRealPath();
 
         List<String> command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                "--enable-native-access=ALL-UNNAMED", "--add-modules", "jdk.incubator.vector", "-XX:+UseCompactObjectHeaders"));
+                "--enable-native-access=ALL-UNNAMED", "-XX:+UseCompactObjectHeaders"));
+        List<String> modules = modules(options.vmArgs());
+        command.addAll(modules);
         if (options.aot()) {
-            Path cache = cache(app);
+            Path cache = cache(app, modules);
             boolean ready = Files.exists(cache);
             System.out.println(ready ? "Starting from the AOT cache." : "First run: recording an AOT cache, written when you stop jHive with Ctrl+C.");
             command.add((ready ? "-XX:AOTCache=" : "-XX:AOTCacheOutput=") + cache);
@@ -116,10 +118,15 @@ class Launch {
         return args[i];
     }
 
-    /** Named after the JDK and the build, so that changing either records a new cache. */
-    static Path cache(Path app) throws Exception {
+    /** Only the language model needs the Vector API, and with an incubator module the JVM can use less of its AOT cache. */
+    static List<String> modules(List<String> vmArgs) {
+        return vmArgs.contains("-Djhive.llm.enabled=false") ? List.of() : List.of("--add-modules", "jdk.incubator.vector");
+    }
+
+    /** Named after the JDK, the build and the modules, so that changing any of them records a new cache. */
+    static Path cache(Path app, List<String> modules) throws Exception {
         String identity = System.getProperty("java.vm.version") + System.getProperty("java.home")
-                + Files.getLastModifiedTime(app.resolve("quarkus-run.jar"));
+                + Files.getLastModifiedTime(app.resolve("quarkus-run.jar")) + modules;
         byte[] hash = MessageDigest.getInstance("SHA-256").digest(identity.getBytes());
         return app.resolve("jhive-" + HexFormat.of().formatHex(hash, 0, 6) + ".aot");
     }
