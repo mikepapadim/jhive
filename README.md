@@ -14,6 +14,7 @@ A web page full of glowing dots, the *swarm*, that you and your friends play wit
 |---|---|---|
 | Hold the mouse button and move | The dots follow, on everyone's screen | Java moves a million dots on the GPU, 30 times a second |
 | Draw a heart | The dots form a heart, then a constellation, and a small neural network guesses what you drew | Java runs a neural network on the same GPU |
+| Click a number in the network's panel | A cloud of noise tightens into a digit that nobody drew | A small diffusion model, trained in the same JVM while you watch, imagines it. Teach it a heart, and it can imagine that too |
 | Tell it "that was a heart" | It practises, and gets better at hearts | Java also *trains* the network, while you play |
 | Type "write JAVA in gold" | The dots turn gold and spell JAVA | Java runs a language model (LLM), which turns your words into instructions for the dots |
 | Press X | You see the code that moves the dots | The GPU code is generated from ordinary Java |
@@ -30,7 +31,7 @@ jbang jhive@mikepapadim/jhive
 
 Open <http://localhost:8080> and send your machine's address to a colleague on the same network. JBang asks once whether you trust this repository. The first start downloads the app (30 MB), a language model (about 730 MB) and MNIST. Add `--no-llm` to skip the model, or `--cpu` to run a smaller swarm without a GPU.
 
-New here? Click **▶ Show me** and jHive plays itself for about half a minute; any click or key stops it.
+New here? Click **▶ Show me** and jHive plays itself for about 40 seconds; any click or key stops it.
 
 Some things to try: choose **Push** to scatter the dots, teach the network a star, a bolt or a smile, or type "spin like a pink galaxy". Everything also works when you are alone in the room.
 
@@ -42,7 +43,7 @@ Some things to try: choose **Push** to scatter the dots, teach the network a sta
 |---|---|---|
 | [TornadoVM](https://github.com/beehive-lab/TornadoVM) | Physics and rendering of 1,048,576 particles, 4 steps per frame, as `KernelContext` kernels | [SwarmKernels](src/main/java/io/github/mikepapadim/jhive/gpu/SwarmKernels.java) |
 | CUDA Tile and MathDx | Gravity between all particles: cuFFTDx inside Java `TileContext` kernels, or cuFFT without them | [Gravity](src/main/java/io/github/mikepapadim/jhive/gpu/Gravity.java) |
-| [jitNN](https://github.com/beestream-ai/jitNN) | A CNN that learns the room's doodles on the same GPU, between frames | [Brain](src/main/java/io/github/mikepapadim/jhive/learn/Brain.java), [Learner](src/main/java/io/github/mikepapadim/jhive/learn/Learner.java) |
+| [jitNN](https://github.com/beestream-ai/jitNN) | A CNN that learns the room's doodles and a diffusion model that imagines them, on the same GPU, between frames | [Brain](src/main/java/io/github/mikepapadim/jhive/learn/Brain.java), [Learner](src/main/java/io/github/mikepapadim/jhive/learn/Learner.java), [Imagination](src/main/java/io/github/mikepapadim/jhive/learn/Imagination.java) |
 | [jinfer](https://github.com/qxoticai/qxotic), through [LangChain4j](https://docs.langchain4j.dev) | An LLM in the same process, on the CPU. It turns chat into a scene (a word, a movement and a colour) and comments on the room. A grammar keeps its answers valid | [Narrator](src/main/java/io/github/mikepapadim/jhive/llm/Narrator.java) |
 | [Quarkus](https://quarkus.io) | WebSockets on virtual threads, health and metrics | [HiveSocket](src/main/java/io/github/mikepapadim/jhive/room/HiveSocket.java) |
 | [Project Leyden](https://openjdk.org/projects/leyden/) | An ahead-of-time cache that JBang records on your first run | [Launch](scripts/Launch.java) |

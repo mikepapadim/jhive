@@ -29,6 +29,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.random.RandomGenerator;
+import java.util.stream.IntStream;
 
 /**
  * Trains the {@link Brain} on its own thread: on MNIST digits at start-up, then on whatever the
@@ -40,6 +41,7 @@ public class Learner {
     public static final List<String> CLASSES = List.of("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "heart", "star", "bolt", "smile");
     private static final String MNIST = "https://ossci-datasets.s3.amazonaws.com/mnist/";
     private static final int STEPS_PER_LESSON = 120;
+    private static final int DREAMS_PER_LESSON = 200;
     private static final int LESSONS_KEPT = 64;
     private static final int TEST_IMAGES = 1024;
 
@@ -50,6 +52,9 @@ public class Learner {
     }
 
     private record Lesson(List<float[]> strokes, int label) implements Job {
+    }
+
+    private record Wish(int label, Consumer<List<float[]>> answer) implements Job {
     }
 
     private final HiveConfig config;
@@ -63,11 +68,16 @@ public class Learner {
     private volatile Map<String, Object> status = Map.of("t", "brain", "state", "off");
     private Thread thread;
     private Brain brain;
+    private Imagination imagination;
     private Mnist digits;
     private float[] testImages;
     private int[] testLabels;
     private int steps;
     private int pending;
+    /** Training steps the imagination still has to do; it waits for the brain. */
+    private int dreaming;
+    private int dreams = 1;
+    private float loss;
     private float accuracy = -1;
 
     Learner(HiveConfig config, GpuTurn gpu, Broadcast broadcast, MeterRegistry metrics) {
@@ -111,15 +121,23 @@ public class Learner {
         return running && jobs.offer(new Lesson(strokes, label));
     }
 
+    /** Imagines a picture of a class it knows; the frames arrive on the learner's thread. False when it cannot. */
+    public boolean imagine(int label, Consumer<List<float[]>> answer) {
+        return running && status.get("imagines") instanceof List<?> known && known.contains(label) && jobs.offer(new Wish(label, answer));
+    }
+
     private void run() {
         try {
             brain = new Brain(CLASSES.size());
+            imagination = new Imagination(CLASSES.size());
             // Compiles the inference plan now, so that the first doodle does not stall the swarm.
             gpu.take(() -> brain.think(new float[Doodle.PIXELS]));
             loadDigits();
             pending = digits == null ? 0 : config.learn().pretrainSteps();
+            dreaming = digits == null ? 0 : config.learn().imagineSteps();
+            dreams = Math.max(1, dreaming);
             while (running) {
-                Job job = pending > 0 ? jobs.poll() : jobs.poll(1, TimeUnit.SECONDS);
+                Job job = pending + dreaming > 0 ? jobs.poll() : jobs.poll(1, TimeUnit.SECONDS);
                 switch (job) {
                     case Guess g -> g.answer().accept(gpu.take(() -> brain.think(Doodle.rasterise(g.strokes()))));
                     case Lesson l -> {
@@ -129,15 +147,23 @@ public class Learner {
                             kept.removeFirst();
                         }
                         pending = Math.max(pending, STEPS_PER_LESSON);
+                        if (dreaming < DREAMS_PER_LESSON) {
+                            dreaming = dreams = DREAMS_PER_LESSON;
+                        }
                     }
+                    case Wish w -> w.answer().accept(gpu.take(() -> imagination.imagine(w.label(), random)));
                     case null -> {
                     }
                 }
                 if (pending > 0) {
                     trainStep();
-                    // Leaves the GPU to the swarm between steps.
-                    Thread.sleep(4);
+                } else if (dreaming > 0) {
+                    dreamStep();
+                } else {
+                    continue;
                 }
+                // Leaves the GPU to the swarm between steps.
+                Thread.sleep(4);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -154,17 +180,35 @@ public class Learner {
         float[] images = new float[Brain.BATCH * Doodle.PIXELS];
         int[] labels = new int[Brain.BATCH];
         fillBatch(images, labels);
-        float loss = trainTimer.record(() -> gpu.take(() -> brain.train(images, labels)));
+        loss = trainTimer.record(() -> gpu.take(() -> brain.train(images, labels)));
         steps++;
         pending--;
         if (testImages != null && (steps % 100 == 0 || pending == 0)) {
             accuracy = gpu.take(() -> brain.accuracy(testImages, testLabels));
         }
         if (steps % 4 == 0 || pending == 0) {
-            status = Map.of("t", "brain", "state", pending > 0 ? "learning" : "ready", "loss", loss, "steps", steps, "accuracy", accuracy,
-                    "device", JitnnRuntime.device(), "taught", lessons.stream().map(Deque::size).toList());
-            broadcast.send(status);
+            report();
         }
+    }
+
+    private void dreamStep() {
+        float[] images = new float[Brain.BATCH * Doodle.PIXELS];
+        int[] labels = new int[Brain.BATCH];
+        fillBatch(images, labels);
+        gpu.take(() -> imagination.train(images, labels, (float) dreaming / dreams, random));
+        dreaming--;
+        if (dreaming % 100 == 0) {
+            report();
+        }
+    }
+
+    private void report() {
+        // Halfway through, its pictures are readable.
+        boolean ready = steps > 0 && dreaming <= Math.max(DREAMS_PER_LESSON, config.learn().imagineSteps() / 2);
+        var known = IntStream.range(0, CLASSES.size()).filter(c -> ready && (digits != null && c < 10 || !lessons.get(c).isEmpty())).boxed().toList();
+        status = Map.of("t", "brain", "state", pending > 0 ? "learning" : "ready", "loss", loss, "steps", steps, "accuracy", accuracy,
+                "device", JitnnRuntime.device(), "taught", lessons.stream().map(Deque::size).toList(), "imagines", known);
+        broadcast.send(status);
     }
 
     /** Up to half of each batch is the room's doodles, evenly over the classes it has taught. */

@@ -157,4 +157,16 @@ class ShapeTest {
         }
         assertTrue(Shape.constellation(List.of(scribble)).size() <= Swarm.MAX_SEGMENTS);
     }
+
+    @Test
+    void imageKeepsItsBrightestPixelsAndTheirWeight() {
+        var image = new float[28 * 28];
+        java.util.Arrays.fill(image, 0.3f);
+        image[14 * 28 + 14] = 1;
+        var shape = Shape.ofImage(image, 28, 0.8f);
+
+        assertEquals(Swarm.MAX_SEGMENTS, shape.size());
+        assertEquals(1, shape.lines().getFirst()[4]);
+        assertEquals(0, Shape.ofImage(new float[28 * 28], 28, 0.8f).size());
+    }
 }

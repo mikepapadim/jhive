@@ -140,6 +140,16 @@ async function run() {
     throw new Error(`not recognised after ${LESSONS} lessons`);
   });
 
+  await check('the network imagines a digit', async () => {
+    const known = await until(() => ada.last.brain?.imagines?.length && ada.last.brain.imagines, 60_000, 'it is not ready to imagine');
+    const before = grace.last.imagined;
+    // A click answers what the last drawing was, until that question expires.
+    await ada.page.locator('#classes button[aria-label^=Imagine]').first().waitFor({timeout: 20_000});
+    await ada.page.locator('#classes button').nth(known.at(-1)).click();
+    await until(() => grace.last.imagined !== before, 10_000, 'nothing imagined');
+    if (grace.last.imagined.label !== known.at(-1)) throw new Error(`imagined class ${grace.last.imagined.label}`);
+    return `class ${known.at(-1)} of ${known.length} known`;
+  });
   await check('the tour starts, and a key ends it', async () => {
     const caption = () => ada.page.locator('#caption').textContent();
     await ada.page.locator('#tour').click();
