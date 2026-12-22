@@ -15,6 +15,44 @@ public final class CpuSwarm extends Swarm {
         super(requested);
         hits = new int[count];
         field.init(0);
+        warmUp();
+    }
+
+    /**
+     * Shows the JIT compiler every branch of the kernel before the first frame. Otherwise shapes, gravity, attractors
+     * and bounces each invalidate the compiled code when they first appear. After too many recompilations HotSpot
+     * leaves a trap that never asks for another, and every particle falls back to the interpreter (JDK-8374307).
+     */
+    private static void warmUp() {
+        int n = 256;
+        var particles = new FloatArray(n * 4);
+        var segments = new FloatArray(MAX_SEGMENTS * SwarmKernels.SEGMENT_STRIDE);
+        var attractors = new FloatArray(MAX_ATTRACTORS * SwarmKernels.ATTRACTOR_STRIDE);
+        var params = new FloatArray(SwarmKernels.PARAMS);
+        var field = new FloatArray(2 * Gravity.CELLS);
+        segments.init(0);
+        attractors.init(0);
+        params.init(0);
+        field.init(0);
+        for (int s = 0; s < 4; s++) {
+            segments.set(s * SwarmKernels.SEGMENT_STRIDE + 4, (s + 1) / 4f);
+        }
+        params.set(SwarmKernels.P_DT, 0.01f);
+        params.set(SwarmKernels.P_DRAG, 1);
+        for (int round = 0; round < 400; round++) {
+            params.set(SwarmKernels.P_GRAVITY, round & 1);
+            params.set(SwarmKernels.P_ATTRACTORS, (round >> 1 & 1) * 3);
+            params.set(SwarmKernels.P_SEGMENTS, (round >> 2 & 1) * 4);
+            for (int i = 0; i < n; i++) {
+                // Half of them start fast enough to leave the world on one of its four sides.
+                float speed = (i & 1) * 200;
+                particles.set(i * 4, ASPECT / 2);
+                particles.set(i * 4 + 1, 0.5f);
+                particles.set(i * 4 + 2, (i & 2) == 0 ? speed : -speed);
+                particles.set(i * 4 + 3, (i & 4) == 0 ? speed : -speed);
+                SwarmKernels.integrate(i, particles, segments, attractors, params, field, WIDTH, HEIGHT);
+            }
+        }
     }
 
     @Override
