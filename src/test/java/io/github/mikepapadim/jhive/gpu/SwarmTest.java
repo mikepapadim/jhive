@@ -2,6 +2,7 @@ package io.github.mikepapadim.jhive.gpu;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -89,6 +90,10 @@ class SwarmTest {
     @EnumSource(GpuSwarm.Solver.class)
     @Tag("gpu")
     void gpuAndCpuDrawTheSamePicture(GpuSwarm.Solver solver) {
+        boolean mac = System.getProperty("os.name").startsWith("Mac");
+        assumeTrue(solver == GpuSwarm.Solver.KERNELS || !mac, "NVIDIA only");
+        assumeTrue(solver != GpuSwarm.Solver.MATHDX_TILE || System.getProperty("tornado.cuda.mathdx.home") != null, "needs scripts/install-mathdx.sh");
+        System.setProperty("tornado.enabled.backends", mac ? "metal" : "cuda");
         try (var gpu = new GpuSwarm(65_536, solver); var cpu = new CpuSwarm(65_536)) {
             byte[] g = null, c = null;
             for (int i = 0; i < 5; i++) {

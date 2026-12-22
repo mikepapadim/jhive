@@ -89,6 +89,11 @@ public abstract sealed class Swarm implements AutoCloseable permits GpuSwarm, Cp
     /** What solves for gravity. */
     public abstract String solver();
 
+    /** The language TornadoVM compiled this swarm's kernels to. */
+    public String language() {
+        return "Java";
+    }
+
     /** The source TornadoVM generated for this swarm's kernels, or nothing on the CPU. */
     public String generatedKernel() {
         return "";

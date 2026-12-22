@@ -49,7 +49,8 @@ const on = {
     $('device').textContent = {compiling: 'Compiling GPU kernels', failed: 'The simulation stopped. See the server log.'}[m.state]
       ?? `${m.device}, gravity by ${m.solver}, first frame ${(m.firstFrameMs/1000).toFixed(2)} s after JVM start`;
     if (m.particles) $('s-particles').textContent = m.particles.toLocaleString('en');
-    document.querySelector('#stats div:nth-child(2) dt').textContent = m.gpu === false ? 'CPU step' : 'GPU step';
+    $('s-unit').textContent = m.gpu === false ? 'CPU step' : 'GPU step';
+    $('x-language').textContent = m.language ?? 'Code';
   },
   tick(m) {
     state.players = m.players;
@@ -61,9 +62,12 @@ const on = {
       plotLoss();
     }
     const accuracy = m.accuracy >= 0 ? `, ${(m.accuracy*100).toFixed(1)}% on MNIST` : '';
+    $('k-net').textContent = {starting: 'Network waiting for the GPU', failed: 'Network stopped'}[m.state] ?? `${m.state === 'learning' ? 'Learning' : 'Trained'}, step ${m.steps}${m.accuracy >= 0 ? `, ${(m.accuracy*100).toFixed(0)}% right` : ''}`;
+    if (m.state === 'learning') pulse('jitnn');
     $('brain-state').textContent = {starting: 'waiting for the GPU', failed: 'stopped, see the server log'}[m.state] ?? `${m.state === 'learning' ? 'learning' : 'trained'}, step ${m.steps}${accuracy}`;
   },
   guess(m) {
+    pulse('jitnn');
     const best = m.probabilities.indexOf(Math.max(...m.probabilities));
     [...$('classes').querySelectorAll('button')].forEach((b, i) => {
       b.querySelector('i').style.setProperty('--p', m.probabilities[i].toFixed(3));
@@ -81,17 +85,25 @@ const on = {
     if (m.player === state.me) canTeach(true);
   },
   taught(m) { line(m.name, 40, `taught the network a new ${$('classes').children[m.label].firstChild.ariaLabel.slice(10)}`); },
-  scene(m) { renderer.setPalette(m.scene.palette); },
+  scene(m) {
+    renderer.setPalette(m.scene.palette); pulse('langchain');
+    $('k-scene').textContent = `Scene: ${m.scene.mood}, ${m.scene.palette}${m.scene.text ? `, “${m.scene.text}”` : ''}`;
+  },
   chat(m) { line(m.name, m.hue, m.text); },
   jvm(m) {
     $('s-pause').textContent = m.collections ? `${m.worstPauseMs.toFixed(1)} ms` : 'none yet';
     $('s-threads').textContent = m.virtualThreads.toLocaleString('en');
+    $('k-java').textContent = `OpenJDK ${m.java.split(/[-+]/)[0]}`; $('k-aot').textContent = `Leyden AOT cache ${m.aot ? 'on' : 'off'}`;
     $('jvm').textContent = [`JDK ${m.java}`, `Leyden AOT cache ${m.aot ? 'on' : 'off'}`, `compact object headers ${m.compactHeaders ? 'on' : 'off'}`,
       `${m.heapMb} MB heap`, `${m.collections} collections`].join('   ');
   },
   busy() { line('jHive', 40, 'The LLM is not available right now.'); },
-  llm(m) { $('chat-text').placeholder = {ready: 'Tell the swarm what to do: “spin like a galaxy”', loading: 'The LLM is loading'}[m.state] ?? 'Chat with the room'; },
+  llm(m) {
+    $('k-llm').textContent = {ready: 'LLM ready, on the CPU', loading: 'LLM loading'}[m.state] ?? 'LLM off';
+    $('chat-text').placeholder = {ready: 'Tell the swarm what to do: “spin like a galaxy”', loading: 'The LLM is loading'}[m.state] ?? 'Chat with the room';
+  },
   say(m) {
+    pulse('jinfer');
     const p = $('narrator');
     if (state.saying !== m.id) { state.saying = m.id; p.textContent = ''; }
     p.textContent += m.text; p.style.opacity = 1;
@@ -99,6 +111,11 @@ const on = {
   },
 };
 
+// Lights up a framework's logo when it has just done something.
+function pulse(id) {
+  const row = $(`k-${id}`); row.classList.add('on');
+  clearTimeout(row.timer); row.timer = setTimeout(() => row.classList.remove('on'), 120);
+}
 function canTeach(yes) {
   state.canTeach = yes;
   $('classes').querySelectorAll('button').forEach(b => b.disabled = !yes);
@@ -132,7 +149,9 @@ addEventListener('keydown', e => {
   if (e.target === $('chat-text')) { if (e.key === 'Escape') e.target.blur(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const tool = {1: 'pull', 2: 'push', 3: 'draw'}[e.key];
-  if (e.key === 'x' || e.key === 'X') xray();
+  if (document.querySelector('dialog[open]') && !/^[xh]$/i.test(e.key)) return;
+  if (/^x$/i.test(e.key)) xray();
+  else if (/^h$/i.test(e.key)) about();
   else if (tool) setTool(tool);
   else if (e.key === 'Enter' && e.target === document.body) { e.preventDefault(); $('chat-text').focus(); }
 });
@@ -144,6 +163,7 @@ function highlight(source) {
     (all, c, k, g, n) => `<span class="${c ? 'c' : k ? 'k' : g ? 'g' : 'n'}">${all}</span>`);
 }
 async function xray() {
+  if ($('about').open) return;
   if ($('xray').open) return $('xray').close();
   $('xray').showModal();
   if (state.xray) return;
@@ -153,9 +173,11 @@ async function xray() {
   const cut = name => { const from = lines.findIndex(l => new RegExp(`^    (public )?static \\w+ ${name}\\(`).test(l)), to = lines.findIndex((l, i) => i > from && l === '    }'); return indent.slice(from-1, to+1).join('\n'); };
   $('x-java').innerHTML = highlight(`${cut('step')}\n\n${cut('integrate')}`);
   // Start at the kernel that moves the particles; the file also holds the other two.
-  const kernel = generated.split(/(?=^extern "C"|^__global__|^#include[^\n]*\n(?![\s\S]*^#include))/m).find(k => /void\s+\w*step\w*\s*\(/.test(k)) ?? generated;
+  const kernel = generated.split(/(?=^extern "C"|^kernel void|^__global__|^#include[^\n]*\n(?![\s\S]*^#include))/m).find(k => /void\s+\w*step\w*\s*\(/.test(k)) ?? generated;
   $('x-cuda').innerHTML = generated ? highlight(kernel.trim()) : 'No GPU here: the Java on the left is running on the CPU.';
 }
+function about() { $('about').open ? $('about').close() : $('xray').open || $('about').showModal(); }
+$('about-open').onclick = about; $('about-close').onclick = () => $('about').close();
 $('xray-open').onclick = xray; $('xray-close').onclick = () => $('xray').close();
 
 let moved = 0, finish;
