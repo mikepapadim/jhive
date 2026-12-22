@@ -6,6 +6,20 @@
 
 <p align="center"><sub>Recorded from the running app by <a href="scripts/record.mjs">scripts/record.mjs</a>, with four browsers on one RTX 3070. <a href="docs/demo.mp4">Sharper video</a></sub></p>
 
+## What is this?
+
+A web page full of glowing dots, the *swarm*, that you and your friends play with together.
+
+| You do this | This happens | What it shows |
+|---|---|---|
+| Hold the mouse button and move | The dots follow, on everyone's screen | Java moves a million dots on the GPU, 30 times a second |
+| Draw a heart | The dots form a heart, and a small neural network guesses what you drew | Java runs a neural network on the same GPU |
+| Tell it "that was a heart" | It practises, and gets better at hearts | Java also *trains* the network, while you play |
+| Type "write JAVA in gold" | The dots turn gold and spell JAVA | Java runs a language model (LLM), which turns your words into instructions for the dots |
+| Press X | You see the code that moves the dots | The GPU code is generated from ordinary Java |
+
+**The point:** a simulation, a neural network, a language model and a live website usually take several programs in several languages. Here they are one Java program on one computer, and nothing you type or draw goes to a cloud service.
+
 ## Try it
 
 You need [JBang](https://www.jbang.dev), a JDK 25 and, for the full swarm, an NVIDIA GPU with the CUDA toolkit.
@@ -16,13 +30,9 @@ jbang jhive@mikepapadim/jhive
 
 Open <http://localhost:8080> and send your machine's address to a colleague on the same network. JBang asks once whether you trust this repository. The first start downloads the app (30 MB), a language model (about 730 MB) and MNIST. Add `--no-llm` to skip the model, or `--cpu` to run a smaller swarm without a GPU.
 
-- **Pull or push** the swarm with your cursor, together with everyone else.
-- **Draw** a digit. The swarm takes its shape and the network guesses what it is.
-- **Teach** it a heart, star, bolt or smile. It starts out knowing none of them, and trains while you watch.
-- **Tell** the swarm what to do: "spin like a pink galaxy", "write JAVA in gold".
-- **Press X** to see the Java method the GPU is running, beside the CUDA code TornadoVM generated from it.
+Some things to try: choose **Push** to scatter the dots, teach the network a star, a bolt or a smile, or type "spin like a pink galaxy". Everything also works when you are alone in the room.
 
-## What runs where
+## How it works
 
 <p align="center"><img src="docs/architecture.svg" width="860" alt="Browsers talk to one JVM over WebSockets. Inside it, Quarkus feeds the swarm on TornadoVM and the learner on jitNN, which share the GPU, and the narrator on jinfer, which uses the CPU."></p>
 
@@ -31,7 +41,7 @@ Open <http://localhost:8080> and send your machine's address to a colleague on t
 | [TornadoVM](https://github.com/beehive-lab/TornadoVM) | Physics and rendering of 1,048,576 particles, 4 steps per frame, as `KernelContext` kernels | [SwarmKernels](src/main/java/io/github/mikepapadim/jhive/gpu/SwarmKernels.java) |
 | CUDA Tile and MathDx | Gravity between all particles: cuFFTDx inside Java `TileContext` kernels, or cuFFT without them | [Gravity](src/main/java/io/github/mikepapadim/jhive/gpu/Gravity.java) |
 | [jitNN](https://github.com/beestream-ai/jitNN) | A CNN that learns the room's doodles on the same GPU, between frames | [Brain](src/main/java/io/github/mikepapadim/jhive/learn/Brain.java), [Learner](src/main/java/io/github/mikepapadim/jhive/learn/Learner.java) |
-| [jinfer](https://github.com/qxoticai/qxotic) | An LLM in the same process, on the CPU. A grammar limits its answers to valid scenes | [Narrator](src/main/java/io/github/mikepapadim/jhive/llm/Narrator.java) |
+| [jinfer](https://github.com/qxoticai/qxotic), through [LangChain4j](https://docs.langchain4j.dev) | An LLM in the same process, on the CPU. It turns chat into a scene (a word, a movement and a colour) and comments on the room. A grammar keeps its answers valid | [Narrator](src/main/java/io/github/mikepapadim/jhive/llm/Narrator.java) |
 | [Quarkus](https://quarkus.io) | WebSockets on virtual threads, health and metrics | [HiveSocket](src/main/java/io/github/mikepapadim/jhive/room/HiveSocket.java) |
 | [Project Leyden](https://openjdk.org/projects/leyden/) | An ahead-of-time cache that JBang records on your first run | [Launch](scripts/Launch.java) |
 | JDK Flight Recorder | Live garbage-collection pauses and virtual-thread counts on the page | [JvmPulse](src/main/java/io/github/mikepapadim/jhive/web/JvmPulse.java) |
