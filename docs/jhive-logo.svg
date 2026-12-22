@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title">
+  <title id="title">jHive — A live AI playground built in Java</title>
+  <defs>
+    <path id="cell" d="M0 -10 8.66 -5V5L0 10 -8.66 5V-5Z"/>
+  </defs>
+  <path fill="#ffb454" d="M59 6Q64 3 69 6L113 31Q118 34 118 40V88Q118 94 113 97L69 122Q64 125 59 122L15 97Q10 94 10 88V40Q10 34 15 31Z"/>
+  <g fill="#070a10">
+    <use xlink:href="#cell" transform="translate(78 32)"/>
+    <path d="M69 45H87V77C87 95 74 107 57 107C42 107 30 95 27 78C33 87 42 92 52 92C63 92 69 84 69 74Z"/>
+    <use xlink:href="#cell" transform="translate(27 74) scale(.5)"/>
+    <use xlink:href="#cell" transform="translate(27.5 64) scale(.35)"/>
+    <use xlink:href="#cell" transform="translate(31.5 56.5) scale(.26)"/>
+    <use xlink:href="#cell" transform="translate(36.5 51) scale(.21)"/>
+    <use xlink:href="#cell" transform="translate(42 47) scale(.16)"/>
+    <use xlink:href="#cell" transform="translate(47 44) scale(.13)"/>
+    <use xlink:href="#cell" transform="translate(51.5 42) scale(.1)"/>
+  </g>
+</svg>
