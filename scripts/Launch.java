@@ -35,25 +35,51 @@ class Launch {
               --cpu          simulate on the CPU
             """;
 
-    public static void main(String[] args) throws Exception {
+    record Options(Path app, boolean aot, List<String> vmArgs) {
+    }
+
+    static Options parse(String... args) {
         String port = null;
         Path app = null;
         boolean aot = true;
         List<String> options = new ArrayList<>();
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
-                case "--port" -> port = value(args, ++i);
+                case "--port" -> {
+                    port = value(args, ++i);
+                    if (!port.matches("[0-9]{1,5}") || Integer.parseInt(port) > 65535) {
+                        throw new IllegalArgumentException("--port must be between 0 and 65535");
+                    }
+                }
                 case "--app" -> app = Path.of(value(args, ++i));
                 case "--no-aot" -> aot = false;
                 case "--no-llm" -> options.add("-Djhive.llm.enabled=false");
                 case "--cpu" -> options.add("-Djhive.gpu=false");
                 case String s when s.startsWith("-D") || s.startsWith("-X") -> options.add(s);
-                default -> {
-                    System.out.print(HELP);
-                    System.exit(args[i].equals("--help") ? 0 : 2);
-                }
+                default -> throw new IllegalArgumentException("Unknown option " + args[i]);
             }
         }
+        if (port != null) {
+            options.add("-Dquarkus.http.port=" + port);
+        }
+        return new Options(app, aot, List.copyOf(options));
+    }
+
+    public static void main(String[] args) throws Exception {
+        if (List.of(args).contains("--help")) {
+            System.out.print(HELP);
+            return;
+        }
+        Options options;
+        try {
+            options = parse(args);
+        } catch (IllegalArgumentException e) {
+            System.err.println(e.getMessage());
+            System.err.print(HELP);
+            System.exit(2);
+            return;
+        }
+        Path app = options.app();
         if (app == null) {
             app = install(Path.of(System.getProperty("user.home"), ".jhive", "app-" + VERSION));
         }
@@ -61,16 +87,13 @@ class Launch {
 
         List<String> command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "--enable-native-access=ALL-UNNAMED", "--add-modules", "jdk.incubator.vector", "-XX:+UseCompactObjectHeaders"));
-        if (aot) {
+        if (options.aot()) {
             Path cache = cache(app);
             boolean ready = Files.exists(cache);
             System.out.println(ready ? "Starting from the AOT cache." : "First run: recording an AOT cache, written when you stop jHive with Ctrl+C.");
             command.add((ready ? "-XX:AOTCache=" : "-XX:AOTCacheOutput=") + cache);
         }
-        command.addAll(options);
-        if (port != null) {
-            command.add("-Dquarkus.http.port=" + port);
-        }
+        command.addAll(options.vmArgs());
         // Relative, because an AOT cache is tied to the class path it was recorded with.
         command.addAll(List.of("-jar", "quarkus-run.jar"));
         Process process = new ProcessBuilder(command).directory(app.toFile()).inheritIO().start();
@@ -87,9 +110,8 @@ class Launch {
     }
 
     static String value(String[] args, int i) {
-        if (i >= args.length) {
-            System.out.print(HELP);
-            System.exit(2);
+        if (i >= args.length || args[i].isBlank() || args[i].startsWith("-")) {
+            throw new IllegalArgumentException("Missing value for " + args[i - 1]);
         }
         return args[i];
     }
@@ -103,16 +125,18 @@ class Launch {
     }
 
     static Path install(Path target) throws Exception {
-        if (Files.exists(target.resolve("quarkus-run.jar"))) {
+        if (Files.isRegularFile(target.resolve("quarkus-run.jar"))) {
             return target;
         }
         String name = "jhive-" + VERSION + ".zip";
-        System.out.println("Downloading " + RELEASE + name);
+        String release = System.getProperty("jhive.release.url", RELEASE);
+        URI base = URI.create(release.endsWith("/") ? release : release + "/");
+        System.out.println("Downloading " + base.resolve(name));
         Files.createDirectories(target.getParent());
         Path work = Files.createTempDirectory(target.getParent(), "download-");
         try (var client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(15)).build()) {
-            Path zip = fetch(client, name, work);
-            String expected = Files.readString(fetch(client, name + ".sha256", work)).strip().split("\\s+")[0];
+            Path zip = fetch(client, base, name, work);
+            String expected = Files.readString(fetch(client, base, name + ".sha256", work)).strip().split("\\s+")[0];
             var digest = MessageDigest.getInstance("SHA-256");
             Path unpacked = work.resolve("app");
             try (var raw = new DigestInputStream(Files.newInputStream(zip), digest)) {
@@ -137,6 +161,9 @@ class Launch {
                     }
                 }
             }
+            if (!Files.isRegularFile(unpacked.resolve("quarkus-run.jar"))) {
+                throw new IOException("The release is missing quarkus-run.jar");
+            }
             Files.move(unpacked, target, StandardCopyOption.ATOMIC_MOVE);
         } finally {
             try (var files = Files.walk(work)) {
@@ -148,8 +175,8 @@ class Launch {
         return target;
     }
 
-    static Path fetch(HttpClient client, String name, Path dir) throws IOException, InterruptedException {
-        var response = client.send(HttpRequest.newBuilder(URI.create(RELEASE + name)).build(), HttpResponse.BodyHandlers.ofFile(dir.resolve(name)));
+    static Path fetch(HttpClient client, URI base, String name, Path dir) throws IOException, InterruptedException {
+        var response = client.send(HttpRequest.newBuilder(base.resolve(name)).build(), HttpResponse.BodyHandlers.ofFile(dir.resolve(name)));
         if (response.statusCode() != 200) {
             throw new IOException("HTTP " + response.statusCode() + " for " + response.uri());
         }
