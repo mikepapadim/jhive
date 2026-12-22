@@ -119,7 +119,8 @@ frames.forEach(([t, data], i) => {
 writeFileSync(join(dir, 'list.txt'), list);
 const input = ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', join(dir, 'list.txt')];
 execFileSync('ffmpeg', [...input, '-vf', 'fps=30', '-c:v', 'libx264', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', 'docs/demo.mp4']);
-execFileSync('ffmpeg', [...input, '-vf', 'fps=10,scale=640:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=80:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle', 'docs/demo.gif']);
+// From the video and not from the frames: it has less noise, which makes the file smaller.
+execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', 'docs/demo.mp4', '-vf', 'fps=10,scale=640:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=80:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle', 'docs/demo.gif']);
 rmSync(dir, {recursive: true});
 console.log(`${frames.length} frames, ${length.toFixed(1)} s`);
 console.log(marks.map(([name, i]) => `${name} ${(starts[i] ?? length).toFixed(2)}`).join('  '));
