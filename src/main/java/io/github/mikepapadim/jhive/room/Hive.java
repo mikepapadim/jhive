@@ -64,6 +64,9 @@ public class Hive {
     }
 
     void start(@Observes StartupEvent event) {
+        inRange("jhive.particles", config.particles(), 1, Integer.MAX_VALUE / 8);
+        inRange("jhive.cpu-particles", config.cpuParticles(), 1, Integer.MAX_VALUE / 8);
+        inRange("jhive.fps", config.fps(), 1, 240);
         // TornadoVM caches compiled kernels under its home, which would otherwise be a shared SDK folder.
         Path home = Path.of(System.getProperty("user.home"), ".jhive", "tornado");
         System.getProperties().putIfAbsent("tornado.home", home.toString());
@@ -72,6 +75,13 @@ public class Hive {
         running = true;
         thread = Thread.ofPlatform().name("jhive-swarm").daemon().start(this::run);
         narrator.start();
+    }
+
+    /** Refuses to start. Quarkus could validate the configuration, but that extension delays the first frame by 0.1 s. */
+    static void inRange(String name, int value, int min, int max) {
+        if (value < min || value > max) {
+            throw new IllegalArgumentException("%s must be between %d and %d, but is %d".formatted(name, min, max, value));
+        }
     }
 
     void stop(@Observes ShutdownEvent event) throws InterruptedException {
@@ -83,6 +93,10 @@ public class Hive {
 
     public boolean live() {
         return "live".equals(engine.get("state"));
+    }
+
+    public boolean failed() {
+        return "failed".equals(engine.get("state"));
     }
 
     public Map<String, Object> engine() {

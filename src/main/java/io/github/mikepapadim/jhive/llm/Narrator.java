@@ -14,6 +14,8 @@ import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
 import io.github.mikepapadim.jhive.HiveConfig;
 import io.github.mikepapadim.jhive.room.Broadcast;
 import io.github.mikepapadim.jhive.room.Scene;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import io.quarkus.logging.Log;
 import jakarta.inject.Singleton;
 import java.util.List;
@@ -61,6 +63,7 @@ public class Narrator {
     private final HiveConfig config;
     private final Broadcast broadcast;
     private final JsonMapper json;
+    private final Timer sceneTimer;
     private final ThreadPoolExecutor thread = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(6),
             Thread.ofPlatform().name("jhive-narrator").daemon().factory(), new ThreadPoolExecutor.AbortPolicy());
     private volatile Map<String, Object> status = Map.of("t", "llm", "state", "off");
@@ -68,10 +71,11 @@ public class Narrator {
     private long lastSpoke = System.nanoTime() - QUIET_NANOS;
     private long sentences;
 
-    Narrator(HiveConfig config, Broadcast broadcast, JsonMapper json) {
+    Narrator(HiveConfig config, Broadcast broadcast, JsonMapper json, MeterRegistry metrics) {
         this.config = config;
         this.broadcast = broadcast;
         this.json = json;
+        sceneTimer = Timer.builder("jhive.llm.scene").description("Turn a chat message into a scene").register(metrics);
     }
 
     public void start() {
@@ -103,12 +107,11 @@ public class Narrator {
             messages.add(SystemMessage.from(DIRECTOR));
             messages.addAll(EXAMPLES);
             messages.add(UserMessage.from(request));
-            long start = System.nanoTime();
-            var response = model.chat(ChatRequest.builder().messages(messages)
-                    .parameters(JinferChatRequestParameters.builder().grammar(SceneGrammar.of(request)).temperature(0.0).maxOutputTokens(64).build()).build());
+            var response = sceneTimer.record(() -> model.chat(ChatRequest.builder().messages(messages)
+                    .parameters(JinferChatRequestParameters.builder().grammar(SceneGrammar.of(request)).temperature(0.0).maxOutputTokens(64).build()).build()));
             try {
                 JsonNode scene = json.readTree(response.aiMessage().text());
-                Log.debugf("Scene %s in %d ms", scene, (System.nanoTime() - start) / 1_000_000);
+                Log.debugf("Scene %s", scene);
                 apply.accept(new Scene(scene.path("mood").asString(""), scene.path("palette").asString(""), scene.path("text").asString("")));
             } catch (tools.jackson.core.JacksonException e) {
                 Log.warnf("Unusable scene: %s", response.aiMessage().text());
