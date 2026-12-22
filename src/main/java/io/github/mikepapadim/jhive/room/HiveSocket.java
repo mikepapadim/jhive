@@ -8,12 +8,15 @@ import io.github.mikepapadim.jhive.gpu.Swarm;
 import io.github.mikepapadim.jhive.learn.Brain;
 import io.github.mikepapadim.jhive.learn.Learner;
 import io.github.mikepapadim.jhive.llm.Narrator;
+import io.quarkus.logging.Log;
 import io.quarkus.websockets.next.OnClose;
+import io.quarkus.websockets.next.OnError;
 import io.quarkus.websockets.next.OnOpen;
 import io.quarkus.websockets.next.OnTextMessage;
 import io.quarkus.websockets.next.WebSocket;
 import io.quarkus.websockets.next.WebSocketConnection;
 import io.smallrye.common.annotation.RunOnVirtualThread;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -66,6 +69,12 @@ public class HiveSocket {
     void close(WebSocketConnection connection) {
         broadcast.remove(connection);
         hive.leave(connection.id());
+    }
+
+    /** A lost connection is no fault of the server; {@link #close} cleans up. Other errors are still logged. */
+    @OnError
+    void lost(IOException e) {
+        Log.debug("A browser's connection was lost", e);
     }
 
     @OnTextMessage
