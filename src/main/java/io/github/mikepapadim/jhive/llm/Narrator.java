@@ -23,7 +23,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -34,11 +33,6 @@ import java.util.stream.Stream;
 public class Narrator {
 
     private static final long QUIET_NANOS = TimeUnit.SECONDS.toNanos(14);
-    private static final String GRAMMAR = """
-            root ::= "{\\"text\\":\\"" [A-Z0-9 !]{0,%d} "\\",\\"mood\\":\\"" mood "\\",\\"palette\\":\\"" palette "\\"}"
-            mood ::= %s
-            palette ::= %s
-            """.formatted(Scene.MAX_TEXT, oneOf(Scene.MOODS), oneOf(Scene.PALETTES));
     private static final String DIRECTOR = """
             You direct a swarm of glowing particles. Turn the request into JSON.
             text: the word to show, in capitals, when asked to write, spell or say one; otherwise empty.
@@ -111,7 +105,7 @@ public class Narrator {
             messages.add(UserMessage.from(request));
             long start = System.nanoTime();
             var response = model.chat(ChatRequest.builder().messages(messages)
-                    .parameters(JinferChatRequestParameters.builder().grammar(GRAMMAR).temperature(0.0).maxOutputTokens(64).build()).build());
+                    .parameters(JinferChatRequestParameters.builder().grammar(SceneGrammar.of(request)).temperature(0.0).maxOutputTokens(64).build()).build());
             try {
                 JsonNode scene = json.readTree(response.aiMessage().text());
                 Log.debugf("Scene %s in %d ms", scene, (System.nanoTime() - start) / 1_000_000);
@@ -185,9 +179,5 @@ public class Narrator {
     private void status(String state, String name) {
         status = Map.of("t", "llm", "state", state, "model", name);
         broadcast.send(status);
-    }
-
-    private static String oneOf(List<String> words) {
-        return words.stream().map(w -> "\"" + w + "\"").collect(Collectors.joining(" | "));
     }
 }
