@@ -2,6 +2,8 @@ package io.github.mikepapadim.jhive.room;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Metrics;
 import io.quarkus.websockets.next.WebSocketConnection;
 import io.vertx.core.buffer.Buffer;
 import jakarta.inject.Singleton;
@@ -18,6 +20,7 @@ public class Broadcast {
     private record Client(WebSocketConnection connection, AtomicInteger inFlight) {
     }
 
+    private final Counter skipped = Counter.builder("jhive.frames.skipped").description("Frames not sent to browsers that were still receiving").register(Metrics.globalRegistry);
     private final Map<String, Client> clients = new ConcurrentHashMap<>();
     private final JsonMapper json;
 
@@ -52,6 +55,7 @@ public class Broadcast {
         Buffer buffer = Buffer.buffer(bytes);
         for (Client c : clients.values()) {
             if (c.inFlight().get() >= FRAMES_IN_FLIGHT) {
+                skipped.increment();
                 continue;
             }
             c.inFlight().incrementAndGet();
