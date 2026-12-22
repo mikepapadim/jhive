@@ -24,7 +24,7 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
+import java.util.function.ObjLongConsumer;
 import java.util.stream.Stream;
 
 /**
@@ -100,19 +100,21 @@ public class Narrator {
         return status;
     }
 
-    /** Asks for a new scene; {@code apply} runs on the narrator's thread. False when unavailable or busy. */
-    public boolean direct(String request, Consumer<Scene> apply) {
+    /** Asks for a new scene; {@code apply} gets it and the milliseconds it took, on the narrator's thread. False when unavailable or busy. */
+    public boolean direct(String request, ObjLongConsumer<Scene> apply) {
         return submit(() -> {
             var messages = new java.util.ArrayList<ChatMessage>();
             messages.add(SystemMessage.from(DIRECTOR));
             messages.addAll(EXAMPLES);
             messages.add(UserMessage.from(request));
+            long asked = System.nanoTime();
             var response = sceneTimer.record(() -> model.chat(ChatRequest.builder().messages(messages)
                     .parameters(JinferChatRequestParameters.builder().grammar(SceneGrammar.of(request)).temperature(0.0).maxOutputTokens(64).build()).build()));
+            long millis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - asked);
             try {
                 JsonNode scene = json.readTree(response.aiMessage().text());
                 Log.debugf("Scene %s", scene);
-                apply.accept(new Scene(scene.path("mood").asString(""), scene.path("palette").asString(""), scene.path("text").asString("")));
+                apply.accept(new Scene(scene.path("mood").asString(""), scene.path("palette").asString(""), scene.path("text").asString("")), millis);
             } catch (tools.jackson.core.JacksonException e) {
                 Log.warnf("Unusable scene: %s", response.aiMessage().text());
             }

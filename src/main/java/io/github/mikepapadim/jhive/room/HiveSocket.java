@@ -138,7 +138,11 @@ public class HiveSocket {
             return;
         }
         broadcast.send(Map.of("t", "chat", "name", player.name, "hue", player.hue, "text", text));
-        if (!narrator.direct(text, hive::play)) {
+        boolean asked = narrator.direct(text, (scene, millis) -> {
+            hive.play(scene);
+            broadcast.send(Map.of("t", "directed", "scene", scene, "ms", millis));
+        });
+        if (!asked) {
             broadcast.sendTo(connection, Map.of("t", "busy"));
         }
     }

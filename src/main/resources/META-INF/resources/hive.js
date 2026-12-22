@@ -92,6 +92,8 @@ const on = {
     $('k-scene').textContent = `Scene: ${m.scene.mood}, ${m.scene.palette}${m.scene.text ? `, “${m.scene.text}”` : ''}`;
   },
   chat(m) { line(m.name, m.hue, m.text); },
+  // What the LLM made of a request.
+  directed({scene, ms}) { line('LLM', 40, `${scene.text ? `word: ${scene.text}, ` : ''}movement: ${scene.mood}, colours: ${scene.palette} (${(ms/1000).toFixed(1)} s)`); },
   jvm(m) {
     $('s-pause').textContent = m.collections ? `${m.worstPauseMs.toFixed(1)} ms` : 'none yet';
     $('s-threads').textContent = m.virtualThreads.toLocaleString('en');
