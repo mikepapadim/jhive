@@ -62,7 +62,7 @@ const PALETTES = {
 export class Renderer {
   constructor(canvas) {
     const gl = this.gl = canvas.getContext('webgl2', {antialias: false, alpha: false});
-    if (!gl) throw new Error('This page needs WebGL 2.');
+    if (!gl) throw new Error('This page needs WebGL 2. Turn on graphics acceleration in the browser, or try another browser.');
     this.canvas = canvas;
     this.prepare();
     this.palette = PALETTES.aurora.map(c => [...c]);

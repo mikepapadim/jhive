@@ -2,7 +2,13 @@ import {Renderer} from './render.js';
 
 const $ = id => document.getElementById(id);
 const overlay = $('overlay'), pen = overlay.getContext('2d');
-const renderer = new Renderer($('swarm'));
+let renderer;
+try {
+  renderer = new Renderer($('swarm'));
+} catch (e) {
+  $('device').textContent = ''; $('offline').textContent = e.message; $('offline').hidden = false;
+  throw e; // Nothing below works without it.
+}
 const ICONS = {
   heart: 'M12 20C4 14 3 9 5 6.500c2-2.500 5.500-2 7 1 1.500-3 5-3.500 7-1 2 2.500 1 7.500-7 13.500z',
   star: 'M12 3l2.700 6 6.300.600-4.800 4.300 1.500 6.500L12 17l-5.700 3.400 1.500-6.500L3 9.600 9.300 9z',
