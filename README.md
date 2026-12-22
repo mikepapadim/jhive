@@ -2,9 +2,9 @@
 
 <p align="center"><strong>A million particles, a neural network and an LLM, shared live by everyone in the room.<br>One JVM. All Java. No Python, no cloud API.</strong></p>
 
-<p align="center"><img src="docs/demo.gif" width="860" alt="Four players share a swarm of glowing particles. Ada draws a heart, the network mistakes it for a digit, she teaches it, and it recognises her next heart. Chat turns the swarm into a galaxy and a black hole, X-ray shows the Java kernel beside its CUDA code, and the swarm spells JAVA."></p>
+<p align="center"><img src="docs/demo.gif" width="860" alt="Ada types a sentence and the swarm of glowing particles spells JAVA FOR AI. Three other players pull at it. Ada draws a heart, the network mistakes it for a digit, she teaches it, and it recognises her next heart. Chat turns the swarm into a galaxy and then a black hole."></p>
 
-<p align="center"><sub>Recorded from the running app by <a href="scripts/record.mjs">scripts/record.mjs</a>, with four browsers on one RTX 3070. <a href="docs/demo.mp4">Sharper video</a></sub></p>
+<p align="center"><sub>Recorded from the running app by <a href="scripts/record.mjs">scripts/record.mjs</a>, with four browsers and no GPU: 131,072 particles on the CPU. A GPU runs 1,048,576. <a href="docs/demo.mp4">Sharper video</a></sub></p>
 
 ## What is this?
 

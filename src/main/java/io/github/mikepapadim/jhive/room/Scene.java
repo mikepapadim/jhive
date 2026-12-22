@@ -7,7 +7,7 @@ public record Scene(String mood, String palette, String text) {
 
     public static final List<String> MOODS = List.of("calm", "storm", "vortex", "freeze", "scatter", "pulse", "gravity");
     public static final List<String> PALETTES = List.of("ember", "aurora", "ice", "neon", "gold");
-    public static final int MAX_TEXT = 10;
+    public static final int MAX_TEXT = 12;
     public static final Scene DEFAULT = new Scene("calm", "aurora", "");
 
     public Scene {

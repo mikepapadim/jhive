@@ -11,7 +11,7 @@ class SceneGrammarTest {
 
     @ParameterizedTest
     @CsvSource({"write JAVA in gold,JAVA", "say hi,HI", "spell the word duke with fire,DUKE", 
-            "write hello world again,HELLO", "write supercalifragilistic,SUPERCALIF", "say 42!,42!", "spin like a galaxy,''", "stop,''"})
+            "write JAVA FOR AI in gold,JAVA FOR AI", "write hello world again,HELLO WORLD", "write supercalifragilistic,SUPERCALIFRA", "say 42!,42!", "spin like a galaxy,''", "stop,''"})
     void findsTheWordToWrite(String request, String word) {
         assertEquals(word, SceneGrammar.word(request));
     }
