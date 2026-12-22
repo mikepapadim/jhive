@@ -140,6 +140,15 @@ async function run() {
     throw new Error(`not recognised after ${LESSONS} lessons`);
   });
 
+  await check('the tour starts, and a key ends it', async () => {
+    const caption = () => ada.page.locator('#caption').textContent();
+    await ada.page.locator('#tour').click();
+    await ada.page.waitForFunction(() => document.getElementById('caption').textContent, null, {timeout: 5000});
+    const text = await caption();
+    await ada.page.keyboard.press('Shift');
+    await ada.page.waitForFunction(() => !document.getElementById('caption').textContent, null, {timeout: 5000});
+    return text;
+  });
   await check('a chat command changes the scene', async () => {
     const llm = ada.last.llm?.state;
     if (llm !== 'ready') throw new Skip(`the LLM is not ready (${llm})`);

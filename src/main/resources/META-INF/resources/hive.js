@@ -103,7 +103,7 @@ const on = {
   },
   busy() { line('jHive', 40, 'The LLM is not available right now.'); },
   llm(m) {
-    $('ideas').hidden = m.state !== 'ready' || state.asked;
+    state.llm = m.state === 'ready'; ideas();
     $('k-llm').textContent = {ready: 'LLM ready, on the CPU', loading: 'LLM loading'}[m.state] ?? 'LLM off';
     $('chat-text').placeholder = {ready: 'Tell the swarm what to do: “spin like a galaxy”', loading: 'The LLM is loading'}[m.state] ?? 'Chat with the room';
   },
@@ -223,14 +223,65 @@ overlay.onpointerleave = () => { if (state.mine) send({t: 'move', x: state.mine[
 
 $('ideas').onclick = e => {
   if (e.target.tagName !== 'BUTTON') return;
+  if (e.target.id === 'tour') return tour();
   $('chat-text').value = e.target.textContent; $('chat').requestSubmit();
 };
 $('chat').onsubmit = e => {
   e.preventDefault();
   const text = $('chat-text').value.trim();
-  if (text) { send({t: 'chat', text}); state.asked = $('ideas').hidden = true; }
+  if (text) { send({t: 'chat', text}); state.asked = true; ideas(); }
   $('chat-text').value = '';
 };
+
+// Suggestions, until the visitor has asked for something. Without an LLM, only the tour is left.
+function ideas() {
+  $('ideas').hidden = state.asked || !!state.tour;
+  $('ideas').classList.toggle('offline', !state.llm);
+}
+
+// Plays jHive for a newcomer. Any click or key ends it.
+async function tour() {
+  const run = state.tour = {}, input = $('chat-text');
+  const sleep = ms => new Promise((next, stop) => setTimeout(() => state.tour === run ? next() : stop(run), ms));
+  const say = text => $('caption').textContent = text;
+  const ask = async text => {
+    for (let i = 1; i <= text.length; i++) { input.value = text.slice(0, i); await sleep(45); }
+    await sleep(300); send({t: 'chat', text}); input.value = '';
+  };
+  const end = e => { if (e.isTrusted) state.tour = null; };
+  ideas();
+  await new Promise(next => setTimeout(next)); // Past the click that started it.
+  addEventListener('pointerdown', end, true); addEventListener('keydown', end, true);
+  try {
+    say('Hold and drag: the dots follow you');
+    for (let i = 0; i < 110; i++) {
+      const [x, y] = state.mine = [state.aspect/2+.4*Math.cos(i/14), .5+.25*Math.sin(i/14)];
+      send({t: 'move', x, y, down: true, push: false, active: true}); await sleep(33);
+    }
+    send({t: 'move', x: state.mine[0], y: state.mine[1], active: false}); state.mine = null;
+    say('Draw a shape: the dots become it');
+    state.strokes = []; state.done = false; state.fade = 1; state.strokes.push(state.stroke = []);
+    for (let i = 0; i <= 60; i++) {
+      const a = i/60*2*Math.PI;
+      state.stroke.push(state.aspect/2+.2*Math.sin(a)**3, .5-.2*(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))/16); await sleep(28);
+    }
+    state.stroke = null; send({t: 'doodle', strokes: state.strokes}); state.done = true;
+    await sleep(5000);
+    if (state.llm) {
+      say('Type a wish: the LLM moves the dots');
+      await ask('write JAVA in gold'); await sleep(6000);
+      await ask('spin like a pink galaxy'); await sleep(6000);
+    }
+    say('Your turn'); await sleep(2500);
+  } catch (e) {
+    if (e !== run) throw e;
+    input.value = ''; state.stroke = null; state.done = true;
+    if (state.mine) send({t: 'move', x: state.mine[0], y: state.mine[1], active: false});
+  } finally {
+    removeEventListener('pointerdown', end, true); removeEventListener('keydown', end, true);
+    say(''); state.mine = state.tour = null; ideas();
+  }
+}
 
 const shown = new Map();
 function drawOverlay() {
