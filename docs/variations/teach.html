@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teach it, then try again · jHive</title>
+  <link rel="icon" href="../jhive-logo.svg">
+  <link rel="stylesheet" href="teach.css">
+  <script defer src="drawing.js"></script>
+  <script defer src="lesson.js"></script>
+  <script defer src="teach.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="../jhive-logo.svg" width="36" height="36" alt=""> jHive <span>Learning lab</span></div>
+    <div class="connection"><span id="status">Offline</span><button id="leave" hidden>Leave</button></div>
+  </header>
+  <main>
+    <h1>Teach it, then try again<span>.</span></h1>
+    <p class="intro">Give a neural network one example. See if it recognises the same drawing, then try a new one.</p>
+    <div class="lesson">
+      <section class="visual" aria-label="Drawing and model output">
+        <div class="stage">
+          <canvas id="pad" width="960" height="540" tabindex="0" aria-label="Draw here" aria-describedby="hint"></canvas>
+          <canvas id="swarm" width="480" height="270" hidden aria-label="Particle density from jHive"></canvas>
+          <div id="maps" hidden></div>
+          <span id="source">Local example</span>
+          <button id="pause" hidden>Pause</button>
+          <button id="difference" hidden>Show changes</button>
+        </div>
+        <div id="tools" class="row">
+          <button id="heart">Try a heart</button>
+          <button id="undo">Undo</button>
+          <button id="clear">Clear</button>
+        </div>
+        <div class="row" role="group" id="views" aria-label="Inspect the result" hidden>
+          <button data-view="pad">Drawing</button>
+          <button data-view="swarm">Swarm</button>
+          <button data-view="maps">First layer</button>
+        </div>
+        <p id="hint">Draw here or try the heart. With the canvas focused, use the arrows to move and Space to start or end a stroke.</p>
+      </section>
+
+      <section class="panel" aria-label="Lesson">
+        <ol aria-label="Steps"><li>Draw</li><li>Teach</li><li>Try again</li></ol>
+        <div aria-live="polite">
+          <h2 id="title">What will it see?</h2>
+          <p id="guide">Join an empty local jHive room with learning enabled. Your drawing stays here until you ask for a guess.</p>
+        </div>
+        <p id="progress" hidden></p>
+        <form id="connect">
+          <label for="port">Local server port</label>
+          <div class="connect"><input id="port" type="number" min="1" max="65535" required value="18217">
+            <button type="submit" class="primary">Join room</button></div>
+        </form>
+
+        <div id="scores" hidden>
+          <div class="pair">
+            <section id="before">
+              <h3>Before</h3>
+              <strong></strong><span></span>
+              <div class="track"><div></div></div><small></small>
+            </section>
+            <section id="after">
+              <h3>Replay</h3>
+              <strong></strong><span></span>
+              <div class="track"><div></div></div><small></small>
+            </section>
+          </div>
+          <p id="delta"></p>
+        </div>
+        <div id="label" hidden>
+          <label for="target">What did you draw?</label>
+          <select id="target"></select>
+          <p class="fine">Teaching updates this room’s model and replays your drawing once.</p>
+        </div>
+        <p id="fresh" hidden></p>
+        <button id="action" class="primary" hidden></button>
+        <button id="reset" hidden>New lesson</button>
+        <p id="warning" role="alert"></p>
+      </section>
+    </div>
+    <footer><span id="device">jitNN · Classifier</span><span id="steps"></span></footer>
+    <noscript>Enable JavaScript to draw and connect to jHive.</noscript>
+  </main>
+</body>
+</html>
