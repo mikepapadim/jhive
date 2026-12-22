@@ -72,6 +72,7 @@ public final class StrokeFont {
             }
             left += 6;
         }
-        return strokes.isEmpty() ? Shape.NONE : Shape.ofStrokes(strokes).fit(Swarm.ASPECT * 0.54f, 0.34f);
+        // Half the width, which clears the panels on a page 1280 pixels wide.
+        return strokes.isEmpty() ? Shape.NONE : Shape.ofStrokes(strokes).fit(Swarm.ASPECT * 0.5f, 0.34f);
     }
 }
