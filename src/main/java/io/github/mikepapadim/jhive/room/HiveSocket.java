@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 /** The browser's side of the room. Everything a client sends is bounded and validated here. */
 @WebSocket(path = "/hive")
@@ -48,11 +49,17 @@ public class HiveSocket {
         hive.join(connection.id(), new Player(id, "guest " + id));
         broadcast.sendTo(connection, Map.of("t", "hello", "id", id, "width", Swarm.WIDTH, "height", Swarm.HEIGHT,
                 "classes", Learner.CLASSES, "maps", Brain.MAPS, "mapSide", Brain.MAP_SIDE));
-        broadcast.sendTo(connection, hive.engine());
-        broadcast.sendTo(connection, learner.status());
-        broadcast.sendTo(connection, narrator.status());
-        broadcast.sendTo(connection, Map.of("t", "scene", "scene", hive.scene()));
+        List<Supplier<Object>> states = List.of(hive::engine, learner::status, narrator::status, () -> Map.of("t", "scene", "scene", hive.scene()));
+        var sent = states.stream().map(Supplier::get).toList();
+        sent.forEach(state -> broadcast.sendTo(connection, state));
         broadcast.add(connection);
+        // What changed before the browser was added was not broadcast to it.
+        for (int i = 0; i < states.size(); i++) {
+            Object now = states.get(i).get();
+            if (!now.equals(sent.get(i))) {
+                broadcast.sendTo(connection, now);
+            }
+        }
     }
 
     @OnClose
