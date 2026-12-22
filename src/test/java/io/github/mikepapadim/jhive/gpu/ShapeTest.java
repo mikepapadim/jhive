@@ -129,4 +129,32 @@ class ShapeTest {
         assertEquals(0, StrokeFont.write("???").size());
         assertEquals(0, StrokeFont.write("").size());
     }
+
+    @Test
+    void constellationPutsStarsAtTheCorners() {
+        // An L drawn with many points.
+        var points = new float[80];
+        for (int i = 0; i < 40; i++) {
+            points[2 * i] = i < 20 ? 0 : (i - 19) / 20f;
+            points[2 * i + 1] = i < 20 ? i / 19f : 1;
+        }
+        var lines = Shape.constellation(List.of(points)).lines();
+
+        assertArrayEquals(new float[] {0, 0, 0, 1}, lines.get(0));
+        assertArrayEquals(new float[] {0, 1, 1, 1}, lines.get(1));
+        var stars = lines.stream().skip(2).map(l -> l[0] + " " + l[1]).distinct().toList();
+        assertEquals(List.of("0.0 0.0", "0.0 1.0", "1.0 1.0"), stars);
+    }
+
+    @Test
+    void constellationTakesDotsEmptyStrokesAndScribbles() {
+        assertEquals(0, Shape.constellation(List.of(new float[0])).size());
+        assertArrayEquals(new float[] {3, 4, 3, 4}, Shape.constellation(List.of(new float[] {3, 4})).lines().getFirst());
+        var random = new java.util.Random(1);
+        var scribble = new float[2000];
+        for (int i = 0; i < scribble.length; i++) {
+            scribble[i] = random.nextFloat();
+        }
+        assertTrue(Shape.constellation(List.of(scribble)).size() <= Swarm.MAX_SEGMENTS);
+    }
 }

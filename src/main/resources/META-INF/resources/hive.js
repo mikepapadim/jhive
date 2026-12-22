@@ -272,7 +272,7 @@ async function tour() {
       state.stroke.push(state.aspect/2+.2*Math.sin(a)**3, .5-.2*(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))/16); await sleep(28);
     }
     state.stroke = null; send({t: 'doodle', strokes: state.strokes}); state.done = true;
-    await sleep(5000);
+    await sleep(5000); say('Then its corners become stars'); await sleep(4000);
     if (state.llm) {
       say('Type a wish: the LLM moves the dots');
       await ask('write JAVA in gold'); await sleep(6000);

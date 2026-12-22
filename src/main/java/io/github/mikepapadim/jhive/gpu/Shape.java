@@ -1,5 +1,6 @@
 package io.github.mikepapadim.jhive.gpu;
 
+import java.awt.geom.Line2D;
 import java.util.ArrayList;
 import java.util.List;
 import uk.ac.manchester.tornado.api.types.arrays.FloatArray;
@@ -8,6 +9,8 @@ import uk.ac.manchester.tornado.api.types.arrays.FloatArray;
 public record Shape(List<float[]> lines) {
 
     public static final Shape NONE = new Shape(List.of());
+    private static final int MAX_STARS = 24;
+    private static final int STAR_DOTS = 440;
 
     public Shape {
         lines = List.copyOf(lines.size() > Swarm.MAX_SEGMENTS ? lines.subList(0, Swarm.MAX_SEGMENTS) : lines);
@@ -41,6 +44,58 @@ public record Shape(List<float[]> lines) {
     /** Segments needed when joining every {@code every}-th point; a dot needs one too. */
     private static int segments(List<float[]> strokes, int every) {
         return strokes.stream().filter(s -> s.length > 0).mapToInt(s -> Math.max(1, Math.ceilDiv(s.length / 2 - 1, every))).sum();
+    }
+
+    /** Turns a drawing into a few bright stars at its corners, joined by faint lines. */
+    public static Shape constellation(List<float[]> strokes) {
+        float size = 0;
+        for (float[] s : strokes) {
+            for (int i = 2; i < s.length; i++) {
+                size = Math.max(size, Math.abs(s[i] - s[i % 2]));
+            }
+        }
+        var lines = new ArrayList<float[]>();
+        var stars = new ArrayList<float[]>();
+        for (float detail = 0.06f; detail < 1; detail *= 1.5f) {
+            lines.clear();
+            stars.clear();
+            for (float[] s : strokes) {
+                if (s.length >= 2) {
+                    stars.add(new float[] {s[0], s[1], s[0], s[1]});
+                    corners(s, 0, s.length / 2 - 1, detail * size, lines, stars);
+                }
+            }
+            if (stars.size() <= MAX_STARS) {
+                break;
+            }
+        }
+        // Segments get particles by length, and a dot counts as a short one: repeating it makes the star brighter.
+        int repeats = stars.isEmpty() ? 0 : Math.max(1, STAR_DOTS / stars.size());
+        for (int i = 0; i < repeats; i++) {
+            lines.addAll(stars);
+        }
+        return new Shape(lines);
+    }
+
+    /** Douglas-Peucker: splits at the point farthest from the line until all are within {@code tolerance}. */
+    private static void corners(float[] s, int from, int to, float tolerance, List<float[]> lines, List<float[]> stars) {
+        float x0 = s[2 * from], y0 = s[2 * from + 1], x1 = s[2 * to], y1 = s[2 * to + 1];
+        int farthest = from;
+        double most = tolerance;
+        for (int i = from + 1; i < to; i++) {
+            double d = Line2D.ptSegDist(x0, y0, x1, y1, s[2 * i], s[2 * i + 1]);
+            if (d > most) {
+                most = d;
+                farthest = i;
+            }
+        }
+        if (farthest > from) {
+            corners(s, from, farthest, tolerance, lines, stars);
+            corners(s, farthest, to, tolerance, lines, stars);
+        } else if (to > from) {
+            lines.add(new float[] {x0, y0, x1, y1});
+            stars.add(new float[] {x1, y1, x1, y1});
+        }
     }
 
     /** Scales and centres the shape inside a box of the given size around the middle of the world. */

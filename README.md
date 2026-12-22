@@ -13,7 +13,7 @@ A web page full of glowing dots, the *swarm*, that you and your friends play wit
 | You do this | This happens | What it shows |
 |---|---|---|
 | Hold the mouse button and move | The dots follow, on everyone's screen | Java moves a million dots on the GPU, 30 times a second |
-| Draw a heart | The dots form a heart, and a small neural network guesses what you drew | Java runs a neural network on the same GPU |
+| Draw a heart | The dots form a heart, then a constellation, and a small neural network guesses what you drew | Java runs a neural network on the same GPU |
 | Tell it "that was a heart" | It practises, and gets better at hearts | Java also *trains* the network, while you play |
 | Type "write JAVA in gold" | The dots turn gold and spell JAVA | Java runs a language model (LLM), which turns your words into instructions for the dots |
 | Press X | You see the code that moves the dots | The GPU code is generated from ordinary Java |
