@@ -66,8 +66,11 @@ java --enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector -XX:+
 With Docker and the NVIDIA container toolkit:
 
 ```bash
-docker build -t jhive . && docker run --rm --gpus all -p 8080:8080 jhive
+docker build -t jhive .
+docker run --rm --gpus all -p 8080:8080 -v jhive-data:/home/jhive/.jhive -v jhive-cache:/home/jhive/.cache jhive
 ```
+
+The two volumes keep the language model, the training data and the compiled GPU kernels for the next start.
 
 **CUDA Tile gravity** needs CUDA 13.5 and NVIDIA's MathDx Tile. [scripts/install-mathdx.sh](scripts/install-mathdx.sh) puts both under `~/.jhive` and leaves your system's CUDA alone. The page says which solver is running.
 

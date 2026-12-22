@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Needs the NVIDIA container toolkit: docker run --gpus all -p 8080:8080 jhive
+# Needs the NVIDIA container toolkit. The README has the command to run it.
 FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /src
 COPY pom.xml .
