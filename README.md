@@ -23,6 +23,10 @@ mvn package -DskipTests
 java --enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector -jar target/quarkus-app/quarkus-run.jar
 ```
 
+## Credits
+
+[Michalis Papadimitriou (@mikepapadim)](https://github.com/mikepapadim), Astra 6.3 and Claude Opus 5.6 built jHive together.
+
 ## License
 
 [Apache License 2.0](LICENSE)
