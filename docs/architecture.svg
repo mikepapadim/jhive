@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" font-family="Segoe UI,Ubuntu,Helvetica,Arial,sans-serif" font-size="14" fill="#eef1f6" role="img" aria-label="Browsers send cursors, doodles and chat over one WebSocket to a single JVM. Inside it, Quarkus passes them to the swarm on TornadoVM, the learner on jitNN and the narrator on jinfer. The swarm and the learner share the GPU; the narrator runs on the CPU. Frames and events go back to every browser.">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0l10 5-10 5z" fill="#8d96a8"/></marker></defs>
+<rect width="960" height="500" rx="12" fill="#070a10"/>
+<g fill="#121722" stroke="#2b3345"><rect x="30" y="80" width="170" height="64" rx="8"/><rect x="30" y="162" width="170" height="64" rx="8"/><rect x="30" y="244" width="170" height="64" rx="8"/></g>
+<text x="115" y="117" text-anchor="middle">Ada's browser</text><text x="115" y="199" text-anchor="middle">Grace's browser</text><text x="115" y="281" text-anchor="middle">Duke's browser</text>
+<text x="115" y="336" text-anchor="middle" fill="#8d96a8" font-size="13">WebGL 2: upscale,</text><text x="115" y="354" text-anchor="middle" fill="#8d96a8" font-size="13">palette, trails, bloom</text>
+<rect x="330" y="30" width="600" height="340" rx="12" fill="none" stroke="#ffb454" stroke-width="1.5"/>
+<text x="350" y="58" fill="#ffb454" font-weight="600">One JVM: JDK 25 with a Project Leyden AOT cache</text>
+<g fill="#121722" stroke="#2b3345"><rect x="350" y="80" width="150" height="228" rx="8"/><rect x="610" y="80" width="300" height="72" rx="8"/><rect x="610" y="170" width="300" height="72" rx="8"/><rect x="610" y="260" width="300" height="72" rx="8"/></g>
+<text x="425" y="186" text-anchor="middle" font-weight="600">Quarkus</text><text x="425" y="208" text-anchor="middle" fill="#8d96a8" font-size="13">WebSockets Next</text><text x="425" y="226" text-anchor="middle" fill="#8d96a8" font-size="13">virtual threads</text>
+<g font-weight="600"><text x="628" y="110">Swarm on TornadoVM</text><text x="628" y="200">Learner on jitNN</text><text x="628" y="290">Narrator on jinfer</text></g>
+<g fill="#8d96a8" font-size="13"><text x="628" y="132">1,048,576 particles, 4 steps per frame</text><text x="628" y="222">CNN trained on the room's doodles</text><text x="628" y="312">LLM: chat to scene, live commentary</text></g>
+<g stroke="#8d96a8" stroke-width="1.5" fill="none" marker-end="url(#a)"><path d="M204 180H344"/><path d="M346 214H208"/><path d="M504 116H604"/><path d="M504 206H604"/><path d="M504 296H604"/></g>
+<g fill="#8d96a8" font-size="11" text-anchor="middle"><text x="266" y="170">cursors, doodles, chat</text><text x="266" y="234">480x270 field, 30 fps</text></g>
+<g fill="#121722" stroke="#2b3345"><rect x="610" y="410" width="145" height="56" rx="8"/><rect x="765" y="410" width="145" height="56" rx="8"/></g>
+<text x="682" y="443" text-anchor="middle">CPU</text><text x="837" y="443" text-anchor="middle">NVIDIA GPU</text>
+<g stroke="#8d96a8" stroke-width="1.5" fill="none"><path d="M910 116H920V390H837V404" marker-end="url(#a)"/><path d="M910 206H920"/><path d="M682 332V404" marker-end="url(#a)"/></g>
+</svg>

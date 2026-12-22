@@ -3,13 +3,13 @@
   "jdk": "OpenJDK Runtime Environment (build 25.0.2+10-69)",
   "cpu": "Intel(R) Core(TM) i9-14900",
   "gpu": "NVIDIA GeForce RTX 3070",
-  "gpuUtilisationBefore": "98 %",
+  "gpuUtilisationBefore": "100 %",
   "httpReadyMs": {
-    "plain": {"median": 866.5, "runs": [801,827,1124,903,877,856]},
-    "aot": {"median": 490, "runs": [745,417,572,491,461,489]}
+    "plain": {"median": 776, "runs": [805,1027,758,777,775,745,776]},
+    "aot": {"median": 421, "runs": [421,484,435,490,402,406,407]}
   },
   "firstFrameMs": {
-    "plain": {"median": 3356.5, "runs": [3286,3335,3581,3378,3471,3197]},
-    "aot": {"median": 3123, "runs": [3420,2983,3204,3198,3048,2532]}
+    "plain": {"median": 3061, "runs": [2987,3451,3001,3019,3061,3080,3250]},
+    "aot": {"median": 2822, "runs": [2768,2853,2882,2896,2777,2570,2822]}
   }
 }

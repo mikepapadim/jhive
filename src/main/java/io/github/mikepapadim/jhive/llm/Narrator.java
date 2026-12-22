@@ -164,7 +164,8 @@ public class Narrator {
             model = JinferChatModel.builder().model(config.llm().model()).contextCapacity(2048).build();
             status("ready", config.llm().model());
         } catch (Exception | LinkageError e) {
-            Log.errorf("No LLM: %s. If your Hugging Face token has expired, start with HF_TOKEN_PATH=/dev/null", e.getMessage());
+            boolean refused = e.getCause() != null && String.valueOf(e.getCause().getMessage()).contains("HTTP 401");
+            Log.errorf("No LLM: %s%s", e.getMessage(), refused ? ". If your Hugging Face token has expired, start with HF_TOKEN_PATH=/dev/null" : "");
             status("failed", config.llm().model());
         }
     }

@@ -14,7 +14,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends cuda-nvrtc-dev-
 FROM eclipse-temurin:25-jdk-noble
 COPY --from=cuda /usr/local/cuda/targets/x86_64-linux/lib/libnvrtc*.so* /usr/local/cuda/lib64/
 ENV LD_LIBRARY_PATH=/usr/local/cuda/lib64 CUDA_PATH=/usr/local/cuda NVIDIA_DRIVER_CAPABILITIES=compute,utility
-RUN useradd -m jhive
+# The volumes take their owner from these directories.
+RUN useradd -m jhive && install -d -o jhive -g jhive /home/jhive/.jhive /home/jhive/.cache /home/jhive/app
 USER jhive
 WORKDIR /home/jhive/app
 COPY --from=build --chown=jhive /src/target/quarkus-app/ ./

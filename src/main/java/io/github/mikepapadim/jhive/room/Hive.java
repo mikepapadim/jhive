@@ -109,9 +109,8 @@ public class Hive {
     public void play(Scene next) {
         scene = next;
         sceneUntil = System.nanoTime() + SCENE_NANOS;
-        if (!next.text().isEmpty()) {
-            form(StrokeFont.write(next.text()));
-        }
+        // A scene without a word lets go of whatever the swarm was showing.
+        form(StrokeFont.write(next.text()));
         broadcast.send(Map.of("t", "scene", "scene", next));
     }
 
@@ -119,7 +118,7 @@ public class Hive {
         try (Swarm swarm = open()) {
             form(StrokeFont.write("jHive"));
             loop(swarm);
-        } catch (RuntimeException | LinkageError e) {
+        } catch (RuntimeException | Error e) {
             Log.error("The swarm stopped", e);
             engine = Map.of("t", "engine", "state", "failed");
             broadcast.send(engine);
@@ -136,7 +135,8 @@ public class Hive {
                     return candidate;
                 });
                 return announce(swarm);
-            } catch (RuntimeException | LinkageError e) {
+            } catch (RuntimeException | Error e) {
+                // TornadoVM reports some set-up problems as Errors.
                 Log.warnf("No usable GPU (%s): simulating fewer particles on the CPU", e);
             }
         }
@@ -191,8 +191,12 @@ public class Hive {
                 drag = 0.985f;
             }
             case "vortex" -> {
-                swarm.attract(cx, 0.5f, 0.30f, 0.42f);
-                flow = 0.05f;
+                swarm.attract(cx, 0.5f, 0.55f, 0.13f);
+                // Two companions circling the centre pull the disc into spiral arms.
+                float dx = 0.34f * (float) Math.cos(time * 1.5), dy = 0.34f * (float) Math.sin(time * 1.5);
+                swarm.attract(cx + dx, 0.5f + dy, 0.09f, 0);
+                swarm.attract(cx - dx, 0.5f - dy, 0.09f, 0);
+                flow = 0.16f;
             }
             case "freeze" -> {
                 flow = 0;

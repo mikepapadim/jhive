@@ -23,7 +23,7 @@ vec2 smoothField(sampler2D t, vec2 p){
 void main(){
   vec2 p = vec2(uv.x, 1.-uv.y);
   vec2 s = mix(smoothField(before,p), smoothField(after,p), blend);
-  float d = s.r, v = smoothstep(0.,.85,s.g);
+  float d = s.r, v = min(1., smoothstep(0.,.85,s.g) + d*d*.62);
   vec3 tint = v<.5 ? mix(cold,mid,v*2.) : mix(mid,hot,v*2.-1.);
   float light = pow(d,2.2)*1.35;
   vec3 c = tint*light + mix(tint,vec3(1.),.7)*pow(d,9.)*1.2;
@@ -55,7 +55,7 @@ const PALETTES = {
   ember: [[.32,.03,.05],[1.,.30,.05],[1.,.82,.36]],
   aurora: [[.02,.16,.40],[.03,.72,.62],[.42,1.,.48]],
   ice: [[.03,.10,.38],[.12,.50,1.],[.78,.95,1.]],
-  neon: [[.18,.04,.42],[.95,.12,.62],[.35,.92,1.]],
+  neon: [[.12,.10,.62],[.62,.10,.95],[1.,.30,.70]],
   gold: [[.26,.10,.02],[.96,.58,.10],[1.,.95,.66]],
 };
 

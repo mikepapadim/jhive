@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8"><title>Start-up race</title>
+<style>
+body{margin:0;width:800px;height:300px;box-sizing:border-box;padding:26px 32px;background:#070a10;color:#eef1f6;font:16px "Segoe UI",Ubuntu,Helvetica,Arial,sans-serif}
+h1{margin:0 0 22px;font-size:20px}.lane{margin-bottom:20px}.top{display:flex;justify-content:space-between;margin-bottom:7px}
+b{font:600 18px ui-monospace,"Ubuntu Mono",Menlo,monospace}.track{height:22px;border-radius:4px;background:#ffffff12;overflow:hidden}.track i{display:block;height:100%;width:0;background:#5f7396}
+.aot i{background:#ffb454}.done b{color:#9dffb0}p{margin:0;color:#8d96a8;font-size:13px}
+</style>
+<h1>JVM launch to first HTTP response</h1>
+<div class="lane" id="plain"><div class="top">Plain JVM<b></b></div><div class="track"><i></i></div></div>
+<div class="lane aot" id="aot"><div class="top">With the Leyden AOT cache<b></b></div><div class="track"><i></i></div></div>
+<p id="note"></p>
+<script>
+// Replays measured medians. Call start(json), then show(ms) for any moment of the race.
+let times;
+function start(d){ times={plain:d.httpReadyMs.plain.median,aot:d.httpReadyMs.aot.median};
+  note.textContent=`Medians of ${d.httpReadyMs.plain.runs.length} runs each on ${d.cpu}, replayed at a quarter of real speed. Measured by scripts/bench-startup.sh.`; show(0); }
+function show(ms){ const max=Math.max(...Object.values(times));
+  for(const id in times){ const t=Math.min(ms,times[id]),e=document.getElementById(id); e.querySelector('i').style.width=t/max*100+'%'; e.querySelector('b').textContent=Math.round(t)+' ms'; e.classList.toggle('done',ms>=times[id]); } }
+</script>

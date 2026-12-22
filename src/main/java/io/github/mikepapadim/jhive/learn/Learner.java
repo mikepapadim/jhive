@@ -136,7 +136,7 @@ public class Learner {
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-        } catch (Exception | LinkageError e) {
+        } catch (Exception | Error e) {
             Log.error("The learner stopped", e);
             status = Map.of("t", "brain", "state", "failed");
             broadcast.send(status);
