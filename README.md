@@ -63,9 +63,10 @@ docker build -t jhive . && docker run --rm --gpus all -p 8080:8080 jhive
 
 ## Good to know
 
+- [The modern Java in jHive](docs/MODERN_JAVA.md) shows which recent Java feature is used where, and why.
 - The LLM is small. Its scenes are always valid, but it often misreads an unusual request.
 - There are no accounts and no moderation. Run it on a network you trust.
-- Only Linux with an NVIDIA GPU has been tested so far.
+- Linux with an NVIDIA GPU is tested most. Apple silicon runs through Metal in CI, on GitHub's virtual Macs, but nobody has tried it on a real Mac yet.
 - "Model does not exist, or is gated" usually means an expired Hugging Face token. Start with `HF_TOKEN_PATH=/dev/null`.
 
 ## Credits

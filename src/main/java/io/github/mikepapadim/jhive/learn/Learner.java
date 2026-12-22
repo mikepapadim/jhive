@@ -57,7 +57,7 @@ public class Learner {
     private final RandomGenerator random = RandomGenerator.of("L64X128MixRandom");
     private final List<Deque<List<float[]>>> lessons = new ArrayList<>();
     private volatile boolean running;
-    private volatile Map<String, Object> status = Map.of("t", "brain", "state", "starting");
+    private volatile Map<String, Object> status = Map.of("t", "brain", "state", "off");
     private Thread thread;
     private Brain brain;
     private Mnist digits;
@@ -77,6 +77,7 @@ public class Learner {
     public void start() {
         if (config.learn().enabled()) {
             running = true;
+            status = Map.of("t", "brain", "state", "starting");
             thread = Thread.ofPlatform().name("jhive-learner").daemon().start(this::run);
         }
     }

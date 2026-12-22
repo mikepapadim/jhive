@@ -57,14 +57,16 @@ const on = {
     state.ms = state.ms ? state.ms*.93 + m.ms*.07 : m.ms;
   },
   brain(m) {
+    $('brain').classList.toggle('off', m.state === 'off');
+    if (m.state === 'off') $('teach-hint').textContent = 'Guessing and teaching are off. The swarm still takes the shape you draw.';
     if (m.loss !== undefined) {
       state.losses.push(m.loss); if (state.losses.length > 240) state.losses.shift();
       plotLoss();
     }
     const accuracy = m.accuracy >= 0 ? `, ${(m.accuracy*100).toFixed(1)}% on MNIST` : '';
-    $('k-net').textContent = {starting: 'Network waiting for the GPU', failed: 'Network stopped'}[m.state] ?? `${m.state === 'learning' ? 'Learning' : 'Trained'}, step ${m.steps}${m.accuracy >= 0 ? `, ${(m.accuracy*100).toFixed(0)}% right` : ''}`;
+    $('k-net').textContent = {off: 'Network off', starting: 'Network starting', failed: 'Network stopped'}[m.state] ?? `${m.state === 'learning' ? 'Learning' : 'Trained'}, step ${m.steps}${m.accuracy >= 0 ? `, ${(m.accuracy*100).toFixed(0)}% right` : ''}`;
     if (m.state === 'learning') pulse('jitnn');
-    $('brain-state').textContent = {starting: 'waiting for the GPU', failed: 'stopped, see the server log'}[m.state] ?? `${m.state === 'learning' ? 'learning' : 'trained'}, step ${m.steps}${accuracy}`;
+    $('brain-state').textContent = {off: 'off', starting: 'starting', failed: 'stopped, see the server log'}[m.state] ?? `${m.state === 'learning' ? 'learning' : 'trained'}, step ${m.steps}${accuracy}`;
   },
   guess(m) {
     pulse('jitnn');
@@ -99,6 +101,7 @@ const on = {
   },
   busy() { line('jHive', 40, 'The LLM is not available right now.'); },
   llm(m) {
+    $('ideas').hidden = m.state !== 'ready' || state.asked;
     $('k-llm').textContent = {ready: 'LLM ready, on the CPU', loading: 'LLM loading'}[m.state] ?? 'LLM off';
     $('chat-text').placeholder = {ready: 'Tell the swarm what to do: “spin like a galaxy”', loading: 'The LLM is loading'}[m.state] ?? 'Chat with the room';
   },
@@ -215,10 +218,14 @@ overlay.onpointerup = overlay.onpointercancel = e => {
 };
 overlay.onpointerleave = () => { if (state.mine) send({t: 'move', x: state.mine[0], y: state.mine[1], active: false}); state.mine = null; };
 
+$('ideas').onclick = e => {
+  if (e.target.tagName !== 'BUTTON') return;
+  $('chat-text').value = e.target.textContent; $('chat').requestSubmit();
+};
 $('chat').onsubmit = e => {
   e.preventDefault();
   const text = $('chat-text').value.trim();
-  if (text) send({t: 'chat', text});
+  if (text) { send({t: 'chat', text}); state.asked = $('ideas').hidden = true; }
   $('chat-text').value = '';
 };
 

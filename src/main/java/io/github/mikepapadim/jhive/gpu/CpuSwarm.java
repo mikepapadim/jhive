@@ -1,5 +1,6 @@
 package io.github.mikepapadim.jhive.gpu;
 
+import java.lang.foreign.MemorySegment;
 import java.util.stream.IntStream;
 import uk.ac.manchester.tornado.api.types.arrays.FloatArray;
 
@@ -24,6 +25,8 @@ public final class CpuSwarm extends Swarm {
      * leaves a trap that never asks for another, and every particle falls back to the interpreter (JDK-8374307).
      */
     private static void warmUp() {
+        // JSON parsing loads the JDK's class for heap segments, which discards code compiled while only native ones existed.
+        MemorySegment.ofArray(new char[1]);
         int n = 256;
         var particles = new FloatArray(n * 4);
         var segments = new FloatArray(MAX_SEGMENTS * SwarmKernels.SEGMENT_STRIDE);

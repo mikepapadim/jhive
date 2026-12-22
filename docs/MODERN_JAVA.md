@@ -8,7 +8,7 @@ jHive needs JDK 25. Excerpts are copied from the source; follow the links for th
 | Records | [395](https://openjdk.org/jeps/395) | 16 | [Learner], [Scene] |
 | Sealed classes | [409](https://openjdk.org/jeps/409) | 17 | [Learner], [Swarm] |
 | Pattern matching for `switch` | [441](https://openjdk.org/jeps/441) | 21 | [Learner], [Launch] |
-| Text blocks | [378](https://openjdk.org/jeps/378) | 15 | [Narrator] |
+| Text blocks | [378](https://openjdk.org/jeps/378) | 15 | [SceneGrammar] |
 | Virtual threads | [444](https://openjdk.org/jeps/444) | 21 | [HiveSocket], [JvmPulse] |
 | Foreign Function & Memory API | [454](https://openjdk.org/jeps/454) | 22 | through TornadoVM, in [Swarm] |
 | Vector API | [508](https://openjdk.org/jeps/508) | not final: tenth incubator in 25 | through jinfer, in [Narrator] |
@@ -150,18 +150,19 @@ Press **X** in jHive to see both side by side. `KernelContext` tells the method 
 
 ## Text blocks, and an LLM that cannot answer wrongly
 
-Chat such as "spin like a galaxy" has to become a `Scene`. [Narrator] gives the model a grammar, written as a text block:
+Chat such as "spin like a galaxy" has to become a `Scene`. [SceneGrammar] gives the model a grammar, written as a text block:
 
 ```java
-    private static final String GRAMMAR = """
-            root ::= "{\\"text\\":\\"" [A-Z0-9 !]{0,%d} "\\",\\"mood\\":\\"" mood "\\",\\"palette\\":\\"" palette "\\"}"
-            mood ::= %s
-            palette ::= %s
-            """.formatted(Scene.MAX_TEXT, oneOf(Scene.MOODS), oneOf(Scene.PALETTES));
+        return """
+                root ::= "{\\"text\\":\\"%s\\",\\"mood\\":\\"" mood "\\",\\"palette\\":\\"" palette "\\"}"
+                mood ::= %s
+                palette ::= %s
+                """.formatted(text, oneOf(moods), oneOf(stated(PALETTES, rest, Scene.PALETTES)));
 ```
 
 - **Why here:** at every step the model may only pick tokens that the grammar allows, so it can name only moods that exist. The
-  lists come from [Scene], so the grammar and the game cannot drift apart. The model can still misread a request.
+  lists come from [Scene], so the grammar and the game cannot drift apart. What a request states outright, such as a colour
+  or the word to write, is fixed before the model starts. It can still misread the rest.
 - **Replaces:** asking for JSON politely, then repairing it with regular expressions and retries.
 
 [CpuSwarm]: ../src/main/java/io/github/mikepapadim/jhive/gpu/CpuSwarm.java
@@ -171,6 +172,7 @@ Chat such as "spin like a galaxy" has to become a `Scene`. [Narrator] gives the 
 [Launch]: ../scripts/Launch.java
 [Learner]: ../src/main/java/io/github/mikepapadim/jhive/learn/Learner.java
 [Narrator]: ../src/main/java/io/github/mikepapadim/jhive/llm/Narrator.java
+[SceneGrammar]: ../src/main/java/io/github/mikepapadim/jhive/llm/SceneGrammar.java
 [Scene]: ../src/main/java/io/github/mikepapadim/jhive/room/Scene.java
 [Swarm]: ../src/main/java/io/github/mikepapadim/jhive/gpu/Swarm.java
 [SwarmKernels]: ../src/main/java/io/github/mikepapadim/jhive/gpu/SwarmKernels.java
