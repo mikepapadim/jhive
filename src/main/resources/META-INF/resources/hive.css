@@ -34,7 +34,7 @@ h2{font-size:14px;font-weight:600}
 #classes svg{width:19px;height:19px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 #teach-hint{margin-top:10px;color:var(--dim);font-size:12px}
 #teach-hint.ask{color:var(--hot)}
-#talk{position:fixed;left:28px;bottom:24px;width:min(420px,calc(100vw - 56px))}
+#talk{position:fixed;left:28px;bottom:24px;width:min(420px,calc(100vw - 56px));pointer-events:none}#talk button,#talk input{pointer-events:auto}
 #ideas{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#ideas[hidden]{display:none}
 #ideas button{padding:5px 10px;color:var(--ink);background:#ffffff14;border:0;border-radius:99px;font:500 12px var(--sans);cursor:pointer}
 #ideas #tour{background:var(--hot);color:#0a0d14;font-weight:700}#ideas.offline button:not(#tour){display:none}
