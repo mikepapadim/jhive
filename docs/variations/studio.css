@@ -1,0 +1,169 @@
+* { box-sizing: border-box }
+:root {
+  color-scheme: dark;
+  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --ink: #f7f6fc;
+  --muted: #b7b7c8;
+  --rule: #30313f;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: var(--ink);
+  background: #090a10;
+}
+body { --accent: #ffb85f; margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 32% 45%, #1b1427, transparent 65%) }
+body[data-view=sketch] { --accent: #81dfed }
+body[data-view=prompt] { --accent: #cbacff }
+body[data-view=orbit] { --accent: #86efca }
+[hidden] { display: none !important }
+.sr { position: absolute; clip-path: inset(100%); width: 1px; height: 1px; overflow: hidden }
+h1,h2,p { margin: 0 }
+header, main { width: min(94%, 1370px); margin: auto }
+header, .brand, nav, button, .hud, .row, .details, .input { display: flex; align-items: center }
+header, .hud, .details { justify-content: space-between }
+header { padding: clamp(18px, 3.8vh, 40px) 0 }
+.brand { font-size: 1.65rem; font-weight: 720; letter-spacing: -.06em; gap: .6rem }
+.brand span { font-size: 1.05rem; font-weight: 480; color: var(--muted); letter-spacing: -.025em }
+.brand span::before { content: "/"; margin-right: .65rem; color: #777789 }
+button, input, select {
+  border-radius: 10px;
+  min-height: 46px;
+  border: 1px solid #393a48;
+  background: #1d1e29;
+  color: inherit;
+  font: inherit;
+  padding: .68rem 1rem;
+}
+button { cursor: pointer; justify-content: center; gap: .65rem; font-size: .94rem; font-weight: 570 }
+button:hover:not(:disabled) { background: #292a36; border-color: #606275 }
+button:disabled, input:disabled { opacity: .53; cursor: default }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
+button svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round }
+#connection { font-size: .87rem; background: #14151e }
+#connection:hover { background: #20212b }
+i, #source::before { content: ""; width: 7px; height: 7px; border-radius: 50%; display: inline-block; background: #9798ab }
+#connection[data-on] i, #source[data-on]::before { background: #68e6b1; box-shadow: 0 0 10px #68e6b185 }
+nav { gap: clamp(1.2rem,4vw,4rem); border-bottom: 1px solid var(--rule); margin-bottom: clamp(20px,3.8vh,38px) }
+nav button {
+  position: relative; border: 0; border-radius: 0; background: transparent;
+  padding: 1rem .1rem; color: #b4b4c5; font-size: 1rem; letter-spacing: -.015em;
+}
+nav button:hover:not(:disabled) { background: transparent; color: var(--ink) }
+nav button[aria-pressed=true] { color: var(--accent) }
+nav button[aria-pressed=true]::after {
+  content: ""; position: absolute; height: 2px; left: 0; right: 0; bottom: -1px; background: var(--accent)
+}
+.studio {
+  display: grid;
+  grid-template-columns: minmax(0, 2.12fr) minmax(360px, 1fr);
+  border: 1px solid var(--rule); border-radius: 22px;
+  background: #14151f; overflow: hidden;
+}
+#stage {
+  position: relative; isolation: isolate; overflow: hidden;
+  min-height: clamp(500px, 65vh, 700px);
+  background: #060610;
+}
+canvas {
+  display: block; position: absolute; width: 100%; height: 100%;
+  touch-action: none; cursor: grab; outline-offset: -5px;
+}
+canvas:focus-visible { outline-offset: -4px }
+canvas:active { cursor: grabbing }
+[data-view=sketch] canvas, [data-view=orbit] canvas { cursor: crosshair }
+[data-view=prompt] canvas { cursor: default; touch-action: pan-y }
+.hud { position: absolute; left: 4%; right: 4%; top: 4.5%; pointer-events: none; gap: .4rem }
+#still { margin-left: auto; font-size: .79rem; padding: 0 .7rem; min-height: 44px; pointer-events: auto }
+#pause { flex: none }
+#source, #hint {
+  border-radius: 20px; background: #0c0d19bb; border: 1px solid #ffffff29;
+  color: #e2e2f2; font-size: .8rem; padding: 6px 12px;
+}
+#source::before { margin-right: .56rem; background: var(--accent); vertical-align: 1px }
+#hint {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: 5%; pointer-events: none;
+  width: max-content; max-width: 92%; text-align: center; border: 0; color: #cdcee1; line-height: 1.4;
+}
+#pause { border-radius: 50%; width: 44px; min-height: 44px; padding: 0; pointer-events: auto; background: #121320cc }
+#pause:hover { background: #262838 }
+#pause svg { width: 20px; stroke-width: 2.5 }
+.panel {
+  display: flex; flex-direction: column; justify-content: center; min-width: 0;
+  padding: clamp(26px,3.2vw,52px); border-left: 1px solid var(--rule);
+}
+#number, #count, .details, #trace span { font: .78rem/1.55 var(--mono) }
+#number { color: var(--accent); font-size: .73rem; text-transform: uppercase; letter-spacing: .12em; margin-bottom: 1.2rem }
+h2 { font-size: clamp(2.15rem, 3.3vw, 3.3rem); line-height: 1.04; letter-spacing: -.055em; font-weight: 640; text-wrap: balance }
+p { color: var(--muted); margin: 1rem 0 1.8rem; font-size: 1rem; text-wrap: pretty }
+label { display: block; font-size: .86rem; font-weight: 550; margin-bottom: .48rem }
+input,select { width: 100%; min-width: 0; background: #0d0e16; font-size: 1rem; padding: .82rem .85rem }
+select { cursor: pointer }
+.input { position: relative }
+#word { font-size: 1.15rem; font-weight: 570; letter-spacing: .04em; padding-right: 5.2rem; text-transform: uppercase }
+#count { position: absolute; right: 1rem; color: #a4a4b8; pointer-events: none }
+.primary {
+  background: var(--accent); color: #12121a; border: none; width: 100%;
+  min-height: 51px; font-size: 1rem; font-weight: 680; margin-top: .9rem;
+}
+.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent), white 22%) }
+.primary::after { content: "→"; font-size: 1.3rem; line-height: 1 }
+.share { margin-top: .6rem; width: 100% }
+.foot,.details { color: #a8a9be }
+.foot { font-size: .85rem; margin: 1.35rem 0 0 }
+.row { gap: .5rem }
+.row button { flex: 1; padding-inline: .5rem; white-space: nowrap }
+.row button[aria-pressed=true] { border-color: var(--accent); color: var(--accent) }
+#note:not(:empty) { font-size: .88rem; margin-top: 1rem; color: var(--accent); overflow-wrap: anywhere }
+#trace { padding: 0; list-style: none; margin: 1.2rem 0 0; font-size: .87rem; display: grid; gap: .52rem }
+#trace li { position: relative; padding-left: 20px }
+#trace li::before { content: ""; position: absolute; left: 0; top: .48rem; width: 7px; height: 7px; border: 1px solid #75768b; border-radius: 50% }
+#trace li[data-done]::before { background: var(--accent); border-color: var(--accent) }
+#trace li:not(:last-child)::after { content: ""; position: absolute; background: #434456; left: 4px; top: 1.2rem; bottom: -.78rem; width: 1px }
+#trace span { color: var(--muted); display: block; overflow-wrap: anywhere }
+#prompt h2 { font-size: clamp(2rem,2.95vw,2.8rem) }
+#prompt p { margin: .8rem 0 1rem; font-size: .92rem }
+.details { margin: 1rem 0 0; padding: 0 .45rem 1.8rem; flex-wrap: wrap; gap: .5rem; overflow-wrap: anywhere }
+dialog { background: #161720; color: inherit; max-width: min(94vw,480px); padding: 1.6rem; border: 1px solid #404152; border-radius: 18px }
+dialog::backdrop { background: #030408cf }
+dialog h2 { font-size: 1.85rem; line-height: 46px }
+dialog p { font-size: .93rem; margin: 1rem 0 }
+dialog .close { float: right; width: 46px; font-size: 1.7rem; line-height: 1; padding: 0 }
+@media(max-width:900px) {
+  header,main { width: min(94%,740px) }
+  .studio { grid-template-columns: minmax(0,1fr) }
+  #stage { min-height: 0; aspect-ratio: 1.65 }
+  .panel { padding: 26px; border-left: none; border-top: 1px solid var(--rule) }
+  #number { margin-bottom: .7rem }
+  nav { justify-content: space-between; gap: .4rem; margin-bottom: 18px }
+  nav button { font-size: .92rem; gap: .38rem }
+  .foot { margin: 1rem 0 0 }
+  p { margin: .65rem 0 1.15rem }
+  .primary { min-height: 47px }
+}
+@media(max-width:620px) {
+  header { padding: 14px 0 9px }
+  .brand { font-size: 1.42rem; gap: .4rem }
+  .brand span { display: none }
+  nav button { flex-direction: column; font-size: .78rem; padding: .65rem .16rem; flex: 1 1 auto; gap: .23rem }
+  nav button svg { width: 24px; height: 24px }
+  #connection { min-height: 44px; padding: .5rem .76rem; font-size: .82rem }
+  #stage { aspect-ratio: 1.25 }
+  .studio { border-radius: 16px }
+  .panel { padding: 20px }
+  h2,#prompt h2 { font-size: 2rem }
+  #hint, #source { font-size: .7rem }
+  #still { font-size: .7rem; padding: 0 .45rem }
+  #hint { bottom: 2.5% }
+  .hud { top: 3% }
+  #number { font-size: .65rem }
+  .details { font-size: .7rem }
+  p { font-size: .93rem }
+  dialog { padding: 1.1rem }
+  dialog h2 { font-size: 1.46rem }
+}
+@media(max-width:385px) {
+  nav { gap: .15rem }
+  nav button { font-size: .68rem; padding-inline: 0 }
+  #hint, #source { font-size: .63rem }
+  .panel { padding: 16px }
+  .row button { font-size: .82rem }
+  #word { font-size: 1rem }
+}
