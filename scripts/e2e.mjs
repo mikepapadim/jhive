@@ -143,17 +143,15 @@ async function run() {
   await check('a chat command changes the scene', async () => {
     const llm = ada.last.llm?.state;
     if (llm !== 'ready') throw new Skip(`the LLM is not ready (${llm})`);
-    const seen = grace.scenes.length, before = JSON.stringify(grace.scenes.at(-1));
-    // Two different commands, so that one of them is a change whatever the scene was.
-    for (const text of ['write JAVA in gold', 'spin like a pink galaxy']) {
-      const from = grace.scenes.length;
-      await ada.page.locator('#chat-text').fill(text);
-      await ada.page.locator('#chat-text').press('Enter');
-      await until(() => grace.scenes.length > from, 15_000, `no scene for "${text}"`);
-      const changed = grace.scenes.slice(seen).find(s => JSON.stringify(s) !== before);
-      if (changed) return `"${text}" gave Grace ${JSON.stringify(changed)}`;
-    }
-    throw new Error('the scene stayed the same');
+    // Not just any change: an earlier scene may end meanwhile.
+    const before = grace.last.directed;
+    await ada.page.locator('#chat-text').fill('write JAVA in gold');
+    await ada.page.locator('#chat-text').press('Enter');
+    await until(() => grace.last.directed !== before, 15_000, 'no answer from the LLM');
+    const {scene, ms} = grace.last.directed, wanted = JSON.stringify(scene);
+    if (scene.text !== 'JAVA' || scene.palette !== 'gold') throw new Error(`the LLM answered ${wanted}`);
+    if (!grace.scenes.some(s => JSON.stringify(s) === wanted)) throw new Error('Grace did not get the scene');
+    return `Grace got ${wanted} after ${ms} ms`;
   });
 
   await check('no page errors', async () => {
