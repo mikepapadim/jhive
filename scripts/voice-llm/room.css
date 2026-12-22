@@ -1,0 +1,143 @@
+* { box-sizing: border-box }
+:root {
+  color-scheme: dark;
+  --ink: #f2f3f6;
+  --dim: #a5a8b7;
+  --edge: #30313c;
+  --accent: #ffb659;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font: 16px/1.5 system-ui, sans-serif;
+  background: #0a0b10;
+  color: var(--ink);
+}
+[hidden] { display: none !important }
+body, h1, h2, p { margin: 0 }
+body { min-height: 100vh; background: radial-gradient(ellipse at 38% 38%, #1a1523 0%, transparent 62%) }
+button, input, a { color: inherit; font: inherit }
+button, input, .buttons a {
+  border-radius: 9px;
+  font-size: .88rem;
+  font-weight: 560;
+  background: #191a23;
+  border: 1px solid var(--edge);
+  padding: .68rem 1rem;
+  min-height: 44px;
+}
+button, a { cursor: pointer }
+button:hover:not(:disabled), .buttons a:hover { background: #282934; border-color: #67697e }
+button:disabled { opacity: .48; cursor: default }
+:focus-visible { outline: 3px solid #ffca76; outline-offset: 3px }
+header, main { width: min(1190px, 91%); margin: auto }
+header, .brand, .status, .over, .speaker-head, .buttons, .control, form, #examples {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+header, .over, .speaker-head, .control { justify-content: space-between }
+header { padding: 20px 0; border-bottom: 1px solid #252631 }
+.brand { font-size: 1.4rem; letter-spacing: -.06em; font-weight: 720; gap: .55rem }
+.brand span { color: #b6b7c5; font-size: 1rem; font-weight: 480; letter-spacing: -.02em }
+.brand span::before { content: "/"; margin-right: .55rem; color: #616274 }
+.status { gap: 1.5rem }
+#model { font-size: .82rem; color: #c1c2d0 }
+#model::before { content: ""; display: inline-block; height: 7px; width: 7px; margin: 0 .55rem 2px 0; background: #888899; border-radius: 50% }
+#model[data-on]::before { background: #71edbd; box-shadow: 0 0 12px #49faad77 }
+#info { background: transparent; padding: 0 .9rem }
+.intro { padding: clamp(24px, 5vh, 58px) 0 26px }
+h1 { font-size: clamp(2.15rem, 4vw, 3.75rem); line-height: 1.08; letter-spacing: -.06em; font-weight: 660 }
+.intro p { margin-top: .68rem; color: var(--dim); font-size: 1.04rem }
+.studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(365px, 1fr);
+  border-radius: 21px;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  background: #12131b;
+}
+.stage { position: relative; isolation: isolate; min-height: clamp(400px, 36vw, 508px); background: #05050d }
+#field, .stage::before { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2 }
+.stage::before { content: ""; z-index: -1; background: linear-gradient(180deg,#0706146b,transparent 30%,transparent 56%,#070710e8) }
+.over, .scene { position: absolute; left: 4.5%; right: 4.5% }
+.over { top: 5.5% }
+#source, #signal, #description, #phase, #details { font: .78rem/1.5 var(--mono) }
+#source, #phase { text-transform: uppercase; letter-spacing: .1em; font-size: .69rem }
+#source { padding: 5px 9px; border: 1px solid #ffffff36; background: #0d0e1c91; border-radius: 6px }
+#source[data-live] { color: #83f0cc; border-color: #68e4be66 }
+#pause { border-radius: 50%; width: 44px; padding: 0; background: #0d0e1c99; border-color: #ffffff36 }
+#pause svg { width: 20px; fill: currentColor; vertical-align: middle }
+.scene { bottom: 6%; text-shadow: 0 2px 8px #010102 }
+.scene h2 { font-size: clamp(1.7rem, 2.8vw, 2.6rem); font-weight: 590; line-height: 1.25; letter-spacing: -.045em; overflow-wrap: anywhere }
+#description, #signal { color: #cbcad9; margin-top: .3rem }
+.speaker { display: flex; flex-direction: column; min-width: 0; padding: clamp(24px, 3vw, 42px); border-left: 1px solid var(--edge) }
+.speaker h2 { letter-spacing: -.025em; font-size: 1.18rem; font-weight: 600 }
+#phase { color: var(--accent) }
+#wave { width: 100%; height: 76px; margin: auto 0; padding: 4px 0 }
+#caption { font-size: clamp(1.35rem, 2vw, 1.95rem); line-height: 1.3; letter-spacing: -.033em; text-wrap: pretty; overflow-wrap: anywhere; min-height: 3.9em }
+#details { color: var(--dim); min-height: 2rem; margin: .85rem 0 1.5rem; font-size: .74rem }
+.buttons { flex-wrap: wrap; gap: .5rem; margin-top: auto }
+.buttons a { text-decoration: none; display: inline-flex; align-items: center }
+.buttons > * { padding: .75rem .85rem }
+.primary { display: inline-flex; justify-content: center; align-items: center; gap: .5rem; background: var(--accent); color: #160f08; border: 0; flex: 1; font-weight: 690 }
+.primary:hover:not(:disabled) { background: #ffcd8b }
+.primary svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round }
+.primary[data-stop] svg { display: none }
+.control { margin-top: 21px; gap: 16px; flex-wrap: wrap }
+#examples { gap: .5rem }
+#examples button[aria-pressed=true] { border-color: #89899a; background: #272733 }
+#examples i { display: inline-block; vertical-align: 1px; border-radius: 50%; margin-right: .5em; width: 9px; height: 9px; background: #d188ff }
+#examples button:nth-child(2) i { background: #ffbf5d }
+#examples button:nth-child(3) i { background: #74ceff }
+form { gap: .6rem; min-width: 0 }
+label, #feedback, #room-caption { color: var(--dim); font-size: .86rem }
+input { background: #0a0b10; min-width: 0 }
+#port { width: 6rem; padding: .65rem; font-family: var(--mono) }
+#command, #prompt { flex: 1 }
+#prompt { min-width: 10rem }
+#feedback { padding: 1.1rem 0 1.5rem }
+#room-caption { padding: 0 0 2rem }
+#room-caption strong { color: var(--ink); margin-right: .5rem }
+dialog { background: #15161e; color: var(--ink); border: 1px solid #454657; width: min(92vw, 540px); padding: 1.75rem; border-radius: 18px }
+dialog::backdrop { background: #000a }
+dialog form { float: right }
+dialog h2 { line-height: 44px; font-size: 1.28rem }
+dialog p { color: #c4c6d3; margin-top: 1rem }
+dialog b { color: var(--ink) }
+@media (max-width: 860px) {
+  .studio { grid-template-columns: 1fr }
+  .stage { min-height: 0; aspect-ratio: 16/9 }
+  .speaker { border: none; border-top: 1px solid var(--edge); padding: 1.35rem }
+  #wave { height: 52px; margin: .5rem 0 }
+  #caption, #details { min-height: 0 }
+  #details { margin-bottom: .95rem }
+  .intro { padding: 1.45rem 0 }
+  .control { align-items: stretch }
+  #join, #examples, #command { flex: 1 1 100% }
+  #examples button, #connect { flex: 1 }
+  #examples button { padding: .55rem }
+}
+@media (max-width: 540px) {
+  header { flex-wrap: wrap; gap: .5rem; padding: 12px 0 }
+  .status { display: contents }
+  #model { flex-basis: 100%; order: 2 }
+  #info { font-size: .78rem; padding: .4rem .65rem }
+  .intro p { font-size: .93rem }
+  .stage { aspect-ratio: 1.42 }
+  .scene h2 { font-size: 1.42rem }
+  #signal, #description { font-size: .68rem }
+  .buttons > * { font-size: .8rem; padding: .65rem }
+  #prompt { width: 0; min-width: 0 }
+  #command label { position: absolute; clip-path: inset(100%) }
+  #port { width: 5rem }
+  #join button { padding-inline: .5rem }
+  .control { gap: 12px; margin-top: 14px }
+}
+@media (max-width: 365px) {
+  .brand { font-size: 1.15rem }
+  .brand span { font-size: .85rem }
+  #info { font-size: .75rem; border: 0; padding-inline: .1rem }
+  #examples { gap: .35rem }
+  #examples button { font-size: .8rem; padding-inline: .25rem }
+  #join, .buttons { gap: .4rem }
+  #join button, #join label { font-size: .8rem }
+  #signal { font-size: .62rem }
+}
