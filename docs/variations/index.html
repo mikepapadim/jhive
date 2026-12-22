@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Particle experiments · jHive</title>
+  <link rel="icon" href="../jhive-logo.svg">
+  <link rel="stylesheet" href="studio.css">
+  <script defer src="sky.js"></script>
+  <script defer src="room.js"></script>
+  <script defer src="studio.js"></script>
+</head>
+<body data-view="galaxy">
+  <header>
+    <div class="brand"><img src="../jhive-logo.svg" width="36" height="36" alt=""> jHive <span>Experiments</span></div>
+    <button id="connection"><i></i><span>Connect to jHive</span></button>
+  </header>
+  <main>
+    <h1 class="sr">Four ways to play with particles</h1>
+    <nav aria-label="Experiments">
+      <button data-view="galaxy" aria-pressed="true">
+        <svg viewBox="0 0 30 30" aria-hidden="true"><path d="M25 21C31 10 18 2 11 8S10 21 16 17s-2-9-3-4M5 9c-6 11 7 19 14 13 3-3 3-7 1-10"/></svg>
+        Galaxy
+      </button>
+      <button data-view="sketch" aria-pressed="false">
+        <svg viewBox="0 0 30 30" aria-hidden="true"><path d="m6 22 3-14 14 5-6 11Z"/><circle cx="9" cy="8" r="2.5"/><circle cx="23" cy="13" r="2.5"/><circle cx="6" cy="22" r="2.5"/></svg>
+        Constellation
+      </button>
+      <button data-view="prompt" aria-pressed="false">
+        <svg viewBox="0 0 30 30" aria-hidden="true"><path d="M6 22H4V6h22v16H13l-6 4m3-15 4 3-4 3m7 0h4"/></svg>
+        Prompt
+      </button>
+      <button data-view="orbit" aria-pressed="false">
+        <svg viewBox="0 0 30 30" aria-hidden="true"><ellipse cx="15" cy="15" rx="14" ry="7" transform="rotate(-35 15 15)"/><circle cx="15" cy="15" r="3"/><circle cx="21" cy="5.7" r="2.5"/></svg>
+        Shared orbits
+      </button>
+    </nav>
+
+    <section class="studio" aria-label="Particle experiment">
+      <div id="stage">
+        <canvas id="sky" width="1080" height="720" tabindex="0" aria-label="Interactive particles" aria-describedby="hint"></canvas>
+        <div class="hud">
+          <span id="source">Browser illustration</span>
+          <button id="still" hidden>Latest frame</button>
+          <button id="pause" aria-label="Pause motion" title="Pause motion">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4v12m8-12v12"/></svg>
+          </button>
+        </div>
+        <span id="hint">Drag to turn the galaxy</span>
+      </div>
+      <div class="panel">
+        <div id="number">Experiment 01 / 04</div>
+        <section id="galaxy">
+          <h2>Write in stars</h2>
+          <p>Pull a spinning galaxy into a word, then send the stars back into orbit.</p>
+          <form id="type">
+            <label for="word">Your word</label>
+            <div class="input"><input id="word" maxlength="12" value="JAVA" required autocomplete="off" spellcheck="false"><span id="count">4 / 12</span></div>
+            <button class="primary" type="submit">Form word</button>
+          </form>
+          <button id="send-word" class="share" hidden>Share word in room</button>
+          <p class="foot">Try your name or a short phrase. Use letters, digits, spaces or an exclamation mark.</p>
+        </section>
+
+        <section id="sketch" hidden>
+          <h2>Draw a constellation</h2>
+          <p>Draw on the sky or try the fox. Stars follow the lines you make.</p>
+          <div class="row"><button id="fox">Try fox</button><button id="undo">Undo</button><button id="clear">Clear</button></div>
+          <button id="light" class="primary">Light it up</button>
+          <button id="send-drawing" class="share" hidden>Share drawing in room</button>
+          <p class="foot">With the sky focused, use arrows to move and Space to start or end a stroke. Enter lights the stars.</p>
+        </section>
+
+        <section id="prompt" hidden>
+          <h2>Inside a prompt</h2>
+          <p id="prompt-info">Pick a scripted example or connect to a room to try the local language model.</p>
+          <form id="direct">
+            <label for="example">Example</label>
+            <select id="example">
+              <option>Spin like a pink galaxy</option>
+              <option>Write JAVA in gold</option>
+              <option>Freeze in blue</option>
+            </select>
+            <label for="request" hidden>Room prompt</label>
+            <input id="request" hidden value="Spin like a pink galaxy" maxlength="120" autocomplete="off" required>
+            <button class="primary" type="submit">Run example</button>
+          </form>
+          <ol id="trace" aria-label="Path through jHive" aria-live="polite">
+            <li><b>LangChain4j</b><span id="ask">Build the request</span></li>
+            <li><b>jinfer</b><span id="answer">Choose a scene</span></li>
+            <li><b>Swarm</b><span id="result">Move the particles</span></li>
+          </ol>
+        </section>
+
+        <section id="orbit" hidden>
+          <h2>Share an orbit</h2>
+          <p>Hold and drag to pull the particles. Switch to push to open a path through them.</p>
+          <div class="row" role="group" aria-label="Force">
+            <button id="pull" aria-pressed="true">Pull</button>
+            <button id="push" aria-pressed="false">Push</button>
+          </div>
+          <button id="circle" class="primary">Start orbit</button>
+          <p class="foot" id="orbit-info">Connect to the same jHive as a friend to play together. One cursor works on its own.</p>
+        </section>
+        <div id="note" role="status"></div>
+      </div>
+    </section>
+    <div class="details">
+      <span id="context">Local preview · No model required</span>
+      <span id="telemetry"></span>
+    </div>
+    <noscript>Enable JavaScript to play with the particles.</noscript>
+  </main>
+  <dialog id="join" aria-labelledby="join-title">
+    <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+    <h2 id="join-title">Connect to jHive</h2>
+    <p>Join a room on this computer as one player. Prompt and Shared orbits show the real swarm.</p>
+    <p>Room members can see prompts and cursor movements. Words and drawings stay in this browser until you share them.</p>
+    <form id="start">
+      <label for="port">Local server port</label>
+      <input id="port" type="number" value="8080" min="1" max="65535" required>
+      <button class="primary" type="submit">Join room</button>
+    </form>
+  </dialog>
+</body>
+</html>
