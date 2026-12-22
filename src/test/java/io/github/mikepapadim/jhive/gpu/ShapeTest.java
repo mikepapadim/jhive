@@ -1,13 +1,42 @@
 package io.github.mikepapadim.jhive.gpu;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import uk.ac.manchester.tornado.api.types.arrays.FloatArray;
 
 class ShapeTest {
+
+    @Test
+    void joinsPointsWithinEachStrokeAndKeepsSinglePointsAsDots() {
+        var shape = Shape.ofStrokes(List.of(
+                new float[] {1, 2, 3, 4, 5, 6}, new float[0], new float[] {7, 8}));
+
+        assertEquals(3, shape.size());
+        assertArrayEquals(new float[] {1, 2, 3, 4}, shape.lines().get(0));
+        assertArrayEquals(new float[] {3, 4, 5, 6}, shape.lines().get(1));
+        assertArrayEquals(new float[] {7, 8, 7, 8}, shape.lines().get(2));
+    }
+
+    @Test
+    void constructorTakesAnUnmodifiableSnapshotOfTheFirstSegments() {
+        var lines = new ArrayList<float[]>();
+        for (int i = 0; i <= Swarm.MAX_SEGMENTS; i++) {
+            lines.add(new float[] {i, 0, i, 1});
+        }
+        var shape = new Shape(lines);
+        lines.clear();
+
+        assertEquals(Swarm.MAX_SEGMENTS, shape.size());
+        assertEquals(0, shape.lines().getFirst()[0]);
+        assertEquals(Swarm.MAX_SEGMENTS - 1, shape.lines().getLast()[0]);
+        assertThrows(UnsupportedOperationException.class, () -> shape.lines().clear());
+    }
 
     @Test
     void longDoodlesAreThinnedToTheSegmentLimitButKeepTheirEnds() {
@@ -56,6 +85,42 @@ class ShapeTest {
     @Test
     void aDotSurvives() {
         assertEquals(1, Shape.ofStrokes(List.of(new float[] {0.5f, 0.5f})).fit(1, 1).size());
+    }
+
+    @Test
+    void fitUsesTheHeightLimitAndLeavesTheOriginalUntouched() {
+        var shape = Shape.ofStrokes(List.of(new float[] {5, 3, 1, 1}));
+        float centre = Swarm.ASPECT / 2;
+
+        var fitted = shape.fit(1, 0.25f);
+
+        assertArrayEquals(new float[] {centre + 0.25f, 0.625f, centre - 0.25f, 0.375f},
+                fitted.lines().getFirst(), 1e-6f);
+        assertArrayEquals(new float[] {5, 3, 1, 1}, shape.lines().getFirst());
+    }
+
+    @Test
+    void fitLeavesEmptyShapesEmptyAndCentresADot() {
+        assertEquals(0, Shape.ofStrokes(List.of()).fit(1, 1).size());
+        var dot = Shape.ofStrokes(List.of(new float[] {-3, 7}));
+        float centre = Swarm.ASPECT / 2;
+
+        assertArrayEquals(new float[] {centre, 0.5f, centre, 0.5f}, dot.fit(1, 1).lines().getFirst());
+    }
+
+    @Test
+    void writesOriginsDeltasAndCumulativeLengthWeightsIncludingDots() {
+        var shape = new Shape(List.of(new float[] {3, 0, 0, 4}, new float[] {2, 2, 2, 2}, new float[] {0, 1, 0, 0}));
+        var buffer = new FloatArray(shape.size() * SwarmKernels.SEGMENT_STRIDE);
+
+        shape.writeTo(buffer);
+
+        // Each length gets an extra 0.01 so even the dot has a share of the swarm.
+        assertArrayEquals(new float[] {
+            3, 0, -3, 4, 5.01f / 6.03f,
+            2, 2, 0, 0, 5.02f / 6.03f,
+            0, 1, 0, -1, 1
+        }, buffer.toHeapArray(), 1e-6f);
     }
 
     @Test
