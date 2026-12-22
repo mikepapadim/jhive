@@ -40,6 +40,10 @@ public interface HiveConfig {
 
         @WithDefault("700")
         int pretrainSteps();
+
+        /** Training steps for the network that imagines pictures. */
+        @WithDefault("1500")
+        int imagineSteps();
     }
 
     interface Llm {

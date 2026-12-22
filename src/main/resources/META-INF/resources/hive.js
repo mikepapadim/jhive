@@ -15,7 +15,7 @@ const ICONS = {
   bolt: 'M13 2L5 14h6l-1 8 9-13h-7z',
   smile: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 14c1.500 3 6.500 3 8 0M9 9v.500M15 9v.500',
 };
-const state = {me: 0, tool: 'pull', players: [], strokes: [], stroke: null, fade: 1, losses: [], fps: 0, frames: 0, canTeach: false, aspect: 16/9};
+const state = {me: 0, tool: 'pull', players: [], strokes: [], stroke: null, fade: 1, losses: [], fps: 0, frames: 0, canTeach: false, imagines: [], aspect: 16/9};
 let socket, retry = 500;
 
 function connect() {
@@ -41,13 +41,13 @@ const on = {
   hello(m) {
     state.me = m.id; state.aspect = m.width/m.height;
     renderer.setSize(m.width, m.height);
-    state.mapSide = m.mapSide;
+    state.mapSide = m.mapSide; state.classes = m.classes;
     $('maps').replaceChildren(...Array.from({length: m.maps}, () => Object.assign(document.createElement('canvas'), {width: m.mapSide, height: m.mapSide})));
     $('classes').replaceChildren(...m.classes.map((name, i) => {
       const li = document.createElement('li'), b = document.createElement('button');
       b.innerHTML = `<i></i><span>${ICONS[name] ? `<svg viewBox="0 0 24 24"><path d="${ICONS[name]}"/></svg>` : name}</span>`;
       b.ariaLabel = `This is a ${name}`; b.disabled = true;
-      b.onclick = () => { send({t: 'teach', label: i}); canTeach(false); };
+      b.onclick = () => { send({t: state.canTeach ? 'teach' : 'imagine', label: i}); canTeach(false); };
       li.append(b); return li;
     }));
   },
@@ -72,8 +72,10 @@ const on = {
     const accuracy = m.accuracy >= 0 ? `, ${(m.accuracy*100).toFixed(1)}% on MNIST` : '';
     $('k-net').textContent = {off: 'Network off', starting: 'Network starting', failed: 'Network stopped'}[m.state] ?? `${m.state === 'learning' ? 'Learning' : 'Trained'}, step ${m.steps}${m.accuracy >= 0 ? `, ${(m.accuracy*100).toFixed(0)}% right` : ''}`;
     if (m.state === 'learning') pulse('jitnn');
+    if (m.imagines) { state.imagines = m.imagines; canTeach(state.canTeach); }
     $('brain-state').textContent = {off: 'off', starting: 'starting', failed: 'stopped, see the server log'}[m.state] ?? `${m.state === 'learning' ? 'learning' : 'trained'}, step ${m.steps}${accuracy}`;
   },
+  imagined(m) { pulse('jitnn'); line(m.name, 40, `asked the network to imagine a ${state.classes[m.label]}`); },
   guess(m) {
     pulse('jitnn');
     const best = m.probabilities.indexOf(Math.max(...m.probabilities));
@@ -90,9 +92,9 @@ const on = {
       }
       g.putImageData(image, 0, 0);
     });
-    if (m.player === state.me) canTeach(true);
+    if (m.player === state.me) { canTeach(false); canTeach(true); }
   },
-  taught(m) { line(m.name, 40, `taught the network a new ${$('classes').children[m.label].firstChild.ariaLabel.slice(10)}`); },
+  taught(m) { line(m.name, 40, `taught the network a new ${state.classes[m.label]}`); },
   scene(m) {
     renderer.setPalette(m.scene.palette); pulse('langchain');
     $('k-scene').textContent = `Scene: ${m.scene.mood}, ${m.scene.palette}${m.scene.text ? `, “${m.scene.text}”` : ''}`;
@@ -127,11 +129,14 @@ function pulse(id) {
   const row = $(`k-${id}`); row.classList.add('on');
   clearTimeout(row.timer); row.timer = setTimeout(() => row.classList.remove('on'), 120);
 }
+let forget;
 function canTeach(yes) {
+  // An unanswered question expires, so that a later click does not teach the wrong thing.
+  if (yes !== state.canTeach) { clearTimeout(forget); if (yes) forget = setTimeout(() => canTeach(false), 15_000); }
   state.canTeach = yes;
-  $('classes').querySelectorAll('button').forEach(b => b.disabled = !yes);
+  $('classes').querySelectorAll('button').forEach((b, i) => { b.disabled = !yes && !state.imagines.includes(i); b.ariaLabel = `${yes ? 'This is a' : 'Imagine a'} ${state.classes[i]}`; });
   $('teach-hint').classList.toggle('ask', yes);
-  $('teach-hint').textContent = yes ? 'What did you draw? Click it to teach the network.' : 'Draw something, then click what it is. The last four are blank until you teach them.';
+  $('teach-hint').textContent = yes ? 'What did you draw? Click it to teach the network.' : state.imagines.length ? 'Click one: the network imagines it. Or draw something and teach it.' : 'Draw something, then click what it is. The last four are blank until you teach them.';
 }
 function line(name, hue, text) {
   const li = document.createElement('li'), b = document.createElement('b');

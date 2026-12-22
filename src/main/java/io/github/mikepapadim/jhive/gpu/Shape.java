@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import uk.ac.manchester.tornado.api.types.arrays.FloatArray;
 
-/** Line segments the swarm can settle on, in world space. Each row is x0, y0, x1, y1. */
+/** Line segments the swarm can settle on, in world space. Each row is x0, y0, x1, y1 and, optionally, its share of the particles. */
 public record Shape(List<float[]> lines) {
 
     public static final Shape NONE = new Shape(List.of());
@@ -44,6 +44,30 @@ public record Shape(List<float[]> lines) {
     /** Segments needed when joining every {@code every}-th point; a dot needs one too. */
     private static int segments(List<float[]> strokes, int every) {
         return strokes.stream().filter(s -> s.length > 0).mapToInt(s -> Math.max(1, Math.ceilDiv(s.length / 2 - 1, every))).sum();
+    }
+
+    /** A square image, 0 to 1, in the middle of the world: a short line for each of its brightest pixels, along the stroke there. */
+    public static Shape ofImage(float[] image, int side, float height) {
+        float cell = height / side;
+        var lines = new ArrayList<float[]>();
+        for (int y = 0; y < side; y++) {
+            for (int x = 0; x < side; x++) {
+                float light = image[y * side + x];
+                if (light < 0.15f) {
+                    continue;
+                }
+                float dx = at(image, side, x + 1, y) - at(image, side, x - 1, y), dy = at(image, side, x, y + 1) - at(image, side, x, y - 1);
+                float half = 0.7f * cell / Math.max((float) Math.hypot(dx, dy), 1e-3f);
+                float cx = Swarm.ASPECT / 2 + (x + 0.5f - side / 2f) * cell, cy = 0.5f + (y + 0.5f - side / 2f) * cell;
+                lines.add(new float[] {cx + dy * half, cy - dx * half, cx - dy * half, cy + dx * half, light * light});
+            }
+        }
+        lines.sort((a, b) -> Float.compare(b[4], a[4]));
+        return new Shape(lines);
+    }
+
+    private static float at(float[] image, int side, int x, int y) {
+        return x < 0 || y < 0 || x >= side || y >= side ? 0 : image[y * side + x];
     }
 
     /** Turns a drawing into a few bright stars at its corners, joined by faint lines. */
@@ -124,12 +148,12 @@ public record Shape(List<float[]> lines) {
     void writeTo(FloatArray out) {
         double total = 0;
         for (float[] l : lines) {
-            total += length(l);
+            total += weight(l);
         }
         double sum = 0;
         for (int i = 0; i < lines.size(); i++) {
             float[] l = lines.get(i);
-            sum += length(l);
+            sum += weight(l);
             int s = i * SwarmKernels.SEGMENT_STRIDE;
             out.set(s, l[0]);
             out.set(s + 1, l[1]);
@@ -140,7 +164,7 @@ public record Shape(List<float[]> lines) {
     }
 
     /** Never zero, so that dots get particles too. */
-    private static double length(float[] l) {
-        return Math.hypot(l[2] - l[0], l[3] - l[1]) + 0.01;
+    private static double weight(float[] l) {
+        return l.length > 4 ? l[4] : Math.hypot(l[2] - l[0], l[3] - l[1]) + 0.01;
     }
 }

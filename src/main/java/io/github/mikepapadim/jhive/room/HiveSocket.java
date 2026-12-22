@@ -6,6 +6,7 @@ import tools.jackson.databind.json.JsonMapper;
 import io.github.mikepapadim.jhive.gpu.Shape;
 import io.github.mikepapadim.jhive.gpu.Swarm;
 import io.github.mikepapadim.jhive.learn.Brain;
+import io.github.mikepapadim.jhive.learn.Doodle;
 import io.github.mikepapadim.jhive.learn.Learner;
 import io.github.mikepapadim.jhive.llm.Narrator;
 import io.quarkus.logging.Log;
@@ -29,6 +30,8 @@ import java.util.function.Supplier;
 public class HiveSocket {
 
     private static final int MAX_POINTS = 2000;
+    /** How long the swarm shows each step from noise to picture. */
+    private static final long IMAGINE_NANOS = 180_000_000;
     private static final int MAX_STROKES = 40;
     private static final AtomicInteger IDS = new AtomicInteger();
 
@@ -106,6 +109,7 @@ public class HiveSocket {
             }
             case "doodle" -> doodle(player, strokes(message.path("strokes")));
             case "teach" -> teach(player, message.path("label").asInt(-1));
+            case "imagine" -> imagine(player, message.path("label").asInt(-1));
             case "chat" -> chat(player, clean(message.path("text").asString(""), 120), connection);
             default -> {
             }
@@ -132,6 +136,13 @@ public class HiveSocket {
         String what = Learner.CLASSES.get(label);
         broadcast.send(Map.of("t", "taught", "name", player.name, "label", label));
         narrator.comment(player.name + " taught the neural network to recognise a drawing of: " + what);
+    }
+
+    private void imagine(Player player, int label) {
+        learner.imagine(label, frames -> {
+            hive.form(frames.stream().map(f -> Shape.ofImage(f, Doodle.SIDE, 0.8f)).toList(), IMAGINE_NANOS);
+            broadcast.send(Map.of("t", "imagined", "name", player.name, "label", label));
+        });
     }
 
     private void chat(Player player, String text, WebSocketConnection connection) {

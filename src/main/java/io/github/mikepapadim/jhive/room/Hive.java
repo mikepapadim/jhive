@@ -45,7 +45,7 @@ public class Hive {
     private final Timer stepTimer;
     private final Map<String, Player> players = new ConcurrentHashMap<>();
     private volatile boolean running;
-    private volatile Held held = new Held(Shape.NONE, 0, Shape.NONE, 0);
+    private volatile Held held = new Held(List.of(Shape.NONE), 0, 1);
     private volatile Scene scene = Scene.DEFAULT;
     private volatile long sceneUntil = Long.MAX_VALUE;
     private volatile Map<String, Object> engine = Map.of("t", "engine", "state", "compiling");
@@ -125,14 +125,17 @@ public class Hive {
 
     /** Makes the swarm settle on a shape for a few seconds. */
     public void form(Shape shape) {
-        long until = System.nanoTime() + SHAPE_NANOS;
-        held = new Held(shape, until, Shape.NONE, until);
+        form(List.of(shape), TURN_NANOS);
     }
 
-    /** The same, but settles on another shape first. */
-    public void form(Shape first, Shape then) {
-        long turn = System.nanoTime() + TURN_NANOS;
-        held = new Held(first, turn, then, turn + SHAPE_NANOS);
+    /** The same, but settles on other shapes first, each for {@code nanos}. */
+    public void form(List<Shape> shapes, long nanos) {
+        held = new Held(shapes, System.nanoTime(), nanos);
+    }
+
+    /** Turns a drawing into its constellation after a while. */
+    public void form(Shape drawing, Shape constellation) {
+        form(List.of(drawing, constellation), TURN_NANOS);
     }
 
     public void play(Scene next) {
@@ -292,11 +295,16 @@ public class Hive {
         swarm.form(shape, PULL);
     }
 
-    /** What the swarm settles on: one shape until {@code turn}, then another until {@code end}. */
-    private record Held(Shape first, long turn, Shape then, long end) {
+    /** Shapes the swarm settles on, each for {@code nanos}, except the last, which stays longer. */
+    private record Held(List<Shape> shapes, long start, long nanos) {
 
         Shape at(long now) {
-            return now < turn ? first : now < end ? then : Shape.NONE;
+            int last = shapes.size() - 1;
+            long turn = (now - start) / nanos;
+            if (turn < last) {
+                return shapes.get((int) Math.max(turn, 0));
+            }
+            return now - start < last * nanos + SHAPE_NANOS ? shapes.get(last) : Shape.NONE;
         }
     }
 
