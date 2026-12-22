@@ -204,7 +204,8 @@ overlay.onpointerdown = e => {
 overlay.onpointermove = e => {
   if (state.stroke) for (const c of e.getCoalescedEvents?.() ?? [e]) {
     const p = world(c), s = state.stroke, n = s.length;
-    if (Math.hypot(p[0]-s[n-2], p[1]-s[n-1]) > .006 && n < 1200) s.push(...p);
+    // The server takes 2000 points in a doodle.
+    if (Math.hypot(p[0]-s[n-2], p[1]-s[n-1]) > .006 && n < 1200 && state.strokes.flat().length < 4000) s.push(...p);
   }
   move(e, e.buttons > 0);
 };
@@ -212,7 +213,7 @@ overlay.onpointerup = overlay.onpointercancel = e => {
   if (state.stroke) {
     state.stroke = null;
     // A short pause ends the doodle, so that shapes may take several strokes.
-    finish = setTimeout(() => { send({t: 'doodle', strokes: state.strokes}); state.done = true; }, 650);
+    finish = setTimeout(() => { send({t: 'doodle', strokes: state.strokes.map(s => s.map(v => +v.toFixed(3)))}); state.done = true; }, 650);
   }
   move(e, false);
 };
