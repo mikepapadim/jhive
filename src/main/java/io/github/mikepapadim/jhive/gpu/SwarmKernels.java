@@ -7,36 +7,82 @@ import uk.ac.manchester.tornado.api.types.arrays.FloatArray;
 import uk.ac.manchester.tornado.api.types.arrays.IntArray;
 
 /**
- * GPU kernels of the swarm, all written against {@link KernelContext}.
+ * The swarm's GPU kernels, written against {@link KernelContext}.
  *
- * <p>World space is x in [0, aspect], y in [0, 1]. A particle is four floats: x, y, vx, vy.
+ * <p>World space is x in [0, aspect], y in [0, 1], y pointing down. A particle is four floats:
+ * x, y, vx, vy. The per-particle maths lives in {@link #integrate} so the CPU fallback runs the
+ * same code.
  */
 public final class SwarmKernels {
 
     /** Floats per attractor: x, y, strength, spin. */
     public static final int ATTRACTOR_STRIDE = 4;
+    /** Floats per segment: x0, y0, dx, dy, and the end of its share of the total length, in (0, 1]. */
+    public static final int SEGMENT_STRIDE = 5;
 
     // Slots of the parameter buffer.
     public static final int P_DT = 0;
     public static final int P_DRAG = 1;
     public static final int P_ATTRACTORS = 2;
-    public static final int P_HOME = 3;
+    public static final int P_SEGMENTS = 3;
     public static final int P_TIME = 4;
     public static final int P_FLOW = 5;
     public static final int P_EXPOSURE = 6;
+    public static final int P_PULL = 7;
     public static final int PARAMS = 8;
+
+    /** Physics steps per frame. */
+    public static final int SUBSTEPS = 4;
+
+    /** Speeds are quantised to this many levels before they are summed per pixel. */
+    static final int SPEED_LEVELS = 255;
+    private static final int SPEED_SHIFT = 20;
+    private static final int CELL_MASK = (1 << SPEED_SHIFT) - 1;
 
     private SwarmKernels() {
     }
 
-    /** Zeroes the two accumulation planes: particle count and summed speed. */
+    /** Zeroes the accumulation planes: particle count, then summed speed. */
     public static void clear(KernelContext ctx, IntArray accum) {
         accum.set(ctx.globalIdx, 0);
     }
 
-    /** Integrates one particle and splats it into the accumulation planes. */
-    public static void step(KernelContext ctx, FloatArray particles, FloatArray home, FloatArray attractors, FloatArray params, IntArray accum, int width, int height) {
+    /** Moves one particle a frame ahead, adding it to every pixel it lands on: that is the motion blur. */
+    public static void step(KernelContext ctx, FloatArray particles, FloatArray segments, FloatArray attractors, FloatArray params, IntArray accum, int width, int height) {
+        for (int s = 0; s < SUBSTEPS; s++) {
+            int hit = integrate(ctx.globalIdx, particles, segments, attractors, params, width, height);
+            int cell = hit & CELL_MASK;
+            ctx.atomicAdd(accum, cell, 1);
+            ctx.atomicAdd(accum, width * height + cell, hit >>> SPEED_SHIFT);
+        }
+    }
+
+    /** Tone-maps the planes into two bytes per pixel: log density, then mean speed. */
+    public static void resolve(KernelContext ctx, IntArray accum, FloatArray params, ByteArray frame, int pixels) {
         int i = ctx.globalIdx;
+        int n = accum.get(i);
+        frame.set(i, (byte) density(n, params.get(P_EXPOSURE)));
+        frame.set(pixels + i, (byte) meanSpeed(accum.get(pixels + i), n));
+    }
+
+    static int density(int n, float exposure) {
+        return (int) TornadoMath.min(TornadoMath.log(1.0f + n * exposure) * 40.0f, 255.0f);
+    }
+
+    static int meanSpeed(int sum, int n) {
+        return n > 0 ? sum / n : 0;
+    }
+
+    static int cell(int hit) {
+        return hit & CELL_MASK;
+    }
+
+    static int speed(int hit) {
+        return hit >>> SPEED_SHIFT;
+    }
+
+    /** Advances particle {@code i}; returns its pixel in the low 20 bits and its speed above them. */
+    static int integrate(int i, FloatArray particles, FloatArray segments, FloatArray attractors, FloatArray params, int width, int height) {
         int p = i * 4;
         float aspect = (float) width / height;
         float x = particles.get(p);
@@ -47,26 +93,55 @@ public final class SwarmKernels {
         float time = params.get(P_TIME);
         float flow = params.get(P_FLOW);
 
-        // Slow, divergence-free background flow keeps the swarm alive when nobody touches it.
-        float ax = flow * TornadoMath.sin(y * 9.0f + time * 0.31f) * TornadoMath.cos(x * 5.0f - time * 0.17f);
-        float ay = -flow * TornadoMath.cos(y * 9.0f + time * 0.31f) * TornadoMath.sin(x * 5.0f - time * 0.17f);
+        // Two octaves of a stream-function flow: no sources or sinks, so the swarm never clumps on its own.
+        float sx = x * 5.0f + time * 0.23f;
+        float sy = y * 6.0f - time * 0.19f;
+        float tx = x * 13.0f - time * 0.41f;
+        float ty = y * 12.0f + time * 0.37f;
+        float ax = flow * (TornadoMath.sin(sx) * TornadoMath.cos(sy) * 6.0f + TornadoMath.sin(tx) * TornadoMath.cos(ty) * 6.0f);
+        float ay = -flow * (TornadoMath.cos(sx) * TornadoMath.sin(sy) * 5.0f + TornadoMath.cos(tx) * TornadoMath.sin(ty) * 6.5f);
 
-        int count = (int) params.get(P_ATTRACTORS);
-        for (int a = 0; a < count; a++) {
+        int attractorCount = (int) params.get(P_ATTRACTORS);
+        for (int a = 0; a < attractorCount; a++) {
             int b = a * ATTRACTOR_STRIDE;
             float dx = attractors.get(b) - x;
             float dy = attractors.get(b + 1) - y;
-            float inv = 1.0f / (dx * dx + dy * dy + 0.004f);
+            float inv = 1.0f / (dx * dx + dy * dy + 0.006f);
             float strength = attractors.get(b + 2) * inv;
             float spin = attractors.get(b + 3) * inv;
             ax += dx * strength - dy * spin;
             ay += dy * strength + dx * spin;
         }
 
-        // Spring towards the shape the room is drawing.
-        float pull = params.get(P_HOME);
-        ax += (home.get(i * 2) - x) * pull;
-        ay += (home.get(i * 2 + 1) - y) * pull;
+        // Seven of every eight particles take a place on the shape, spread evenly along its length.
+        int segmentCount = (int) params.get(P_SEGMENTS);
+        int hash = i * 0x9E3779B1;
+        hash = hash ^ (hash >>> 15);
+        if (segmentCount > 0 && (hash & 7) != 0) {
+            float u = ((hash >>> 8) & 0xFFFF) / 65536.0f;
+            int lo = 0;
+            int hi = segmentCount - 1;
+            for (int k = 0; k < 10; k++) {
+                int mid = (lo + hi) / 2;
+                if (segments.get(mid * SEGMENT_STRIDE + 4) > u) {
+                    hi = mid;
+                } else {
+                    lo = TornadoMath.min(mid + 1, hi);
+                }
+            }
+            int s = lo * SEGMENT_STRIDE;
+            int hash2 = hash * 0x85EBCA6B;
+            hash2 = hash2 ^ (hash2 >>> 13);
+            float along = (hash2 & 0xFFF) / 4096.0f;
+            float angle = ((hash2 >>> 12) & 0x3FF) * 0.0061359f;
+            float r = ((hash2 >>> 22) & 0x3FF) / 1024.0f;
+            float spread = 0.011f * r * r;
+            float hx = segments.get(s) + segments.get(s + 2) * along + TornadoMath.cos(angle) * spread;
+            float hy = segments.get(s + 1) + segments.get(s + 3) * along + TornadoMath.sin(angle) * spread;
+            float pull = params.get(P_PULL);
+            ax += (hx - x) * pull;
+            ay += (hy - y) * pull;
+        }
 
         float drag = params.get(P_DRAG);
         vx = (vx + ax * dt) * drag;
@@ -74,21 +149,13 @@ public final class SwarmKernels {
         x += vx * dt;
         y += vy * dt;
 
-        if (x < 0.0f) {
-            x = -x;
+        if (x < 0.0f || x > aspect) {
             vx = -vx;
+            x = x < 0.0f ? -x : 2.0f * aspect - x;
         }
-        if (x > aspect) {
-            x = 2.0f * aspect - x;
-            vx = -vx;
-        }
-        if (y < 0.0f) {
-            y = -y;
+        if (y < 0.0f || y > 1.0f) {
             vy = -vy;
-        }
-        if (y > 1.0f) {
-            y = 2.0f - y;
-            vy = -vy;
+            y = y < 0.0f ? -y : 2.0f - y;
         }
         // A very fast particle can still be outside after one reflection.
         x = TornadoMath.min(TornadoMath.max(x, 0.0f), aspect);
@@ -101,23 +168,7 @@ public final class SwarmKernels {
 
         int px = TornadoMath.min((int) (x * height), width - 1);
         int py = TornadoMath.min((int) (y * height), height - 1);
-        int cell = py * width + px;
-        int speed = (int) (TornadoMath.min(TornadoMath.sqrt(vx * vx + vy * vy), 4.0f) * 64.0f);
-        ctx.atomicAdd(accum, cell, 1);
-        ctx.atomicAdd(accum, width * height + cell, speed);
-    }
-
-    /** Tone-maps the planes into two bytes per pixel: log density and mean speed. */
-    public static void resolve(KernelContext ctx, IntArray accum, FloatArray params, ByteArray frame, int pixels) {
-        int i = ctx.globalIdx;
-        int n = accum.get(i);
-        float density = 0.0f;
-        float speed = 0.0f;
-        if (n > 0) {
-            density = TornadoMath.min(TornadoMath.log(1.0f + n * params.get(P_EXPOSURE)) * 52.0f, 255.0f);
-            speed = TornadoMath.min((float) accum.get(pixels + i) / n, 255.0f);
-        }
-        frame.set(i, (byte) (int) density);
-        frame.set(pixels + i, (byte) (int) speed);
+        int speed = (int) TornadoMath.min(TornadoMath.sqrt(vx * vx + vy * vy) * 160.0f, (float) SPEED_LEVELS);
+        return (speed << SPEED_SHIFT) | (py * width + px);
     }
 }

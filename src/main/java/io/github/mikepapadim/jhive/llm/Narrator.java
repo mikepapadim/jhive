@@ -1,0 +1,180 @@
+package io.github.mikepapadim.jhive.llm;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import com.qxotic.jinfer.langchain4j.JinferChatModel;
+import com.qxotic.jinfer.langchain4j.JinferChatRequestParameters;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.SystemMessage;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
+import io.github.mikepapadim.jhive.HiveConfig;
+import io.github.mikepapadim.jhive.room.Broadcast;
+import io.github.mikepapadim.jhive.room.Scene;
+import io.quarkus.logging.Log;
+import jakarta.inject.Singleton;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+
+/**
+ * The LLM, running in this JVM on the CPU. It turns chat into a {@link Scene}, with a grammar that
+ * makes invalid answers impossible, and comments on what the room does.
+ */
+@Singleton
+public class Narrator {
+
+    private static final long QUIET_NANOS = TimeUnit.SECONDS.toNanos(14);
+    private static final String GRAMMAR = """
+            root ::= "{\\"mood\\":\\"" mood "\\",\\"palette\\":\\"" palette "\\",\\"text\\":\\"" [A-Z0-9 !]{0,%d} "\\"}"
+            mood ::= %s
+            palette ::= %s
+            """.formatted(Scene.MAX_TEXT, oneOf(Scene.MOODS), oneOf(Scene.PALETTES));
+    private static final String DIRECTOR = """
+            You direct a swarm of glowing particles. Turn the request into JSON.
+            mood: calm (slow drift), storm (wild, fast), vortex (spin, galaxy, tornado), freeze (stop, still), scatter (explode, spread), pulse (heartbeat, beat).
+            palette: ember (red, fire), aurora (green), ice (blue, cold), neon (pink, purple), gold (yellow, sun).
+            text: only when asked to write, spell or say a word, that word in capitals; otherwise empty.""";
+    private static final List<ChatMessage> EXAMPLES = List.of(
+            UserMessage.from("spin like a galaxy"), AiMessage.from("{\"mood\":\"vortex\",\"palette\":\"neon\",\"text\":\"\"}"),
+            UserMessage.from("write hello in blue"), AiMessage.from("{\"mood\":\"calm\",\"palette\":\"ice\",\"text\":\"HELLO\"}"),
+            UserMessage.from("set everything on fire"), AiMessage.from("{\"mood\":\"storm\",\"palette\":\"ember\",\"text\":\"\"}"),
+            UserMessage.from("spell java with golden light"), AiMessage.from("{\"mood\":\"calm\",\"palette\":\"gold\",\"text\":\"JAVA\"}"),
+            UserMessage.from("stop moving"), AiMessage.from("{\"mood\":\"freeze\",\"palette\":\"ice\",\"text\":\"\"}"));
+    private static final String COMMENTATOR = "You are the witty narrator of a shared canvas of glowing particles. "
+            + "React to the event in one short, playful sentence. No hashtags, no quotes.";
+
+    private final HiveConfig config;
+    private final Broadcast broadcast;
+    private final JsonMapper json;
+    private final ThreadPoolExecutor thread = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(6),
+            Thread.ofPlatform().name("jhive-narrator").daemon().factory(), new ThreadPoolExecutor.AbortPolicy());
+    private volatile Map<String, Object> status = Map.of("t", "llm", "state", "off");
+    private volatile JinferChatModel model;
+    private long lastSpoke = System.nanoTime() - QUIET_NANOS;
+    private long sentences;
+
+    Narrator(HiveConfig config, Broadcast broadcast, JsonMapper json) {
+        this.config = config;
+        this.broadcast = broadcast;
+        this.json = json;
+    }
+
+    public void start() {
+        if (config.llm().enabled()) {
+            status("loading", config.llm().model());
+            thread.execute(this::load);
+        }
+    }
+
+    public void stop() {
+        thread.shutdownNow();
+        try {
+            if (thread.awaitTermination(3, TimeUnit.SECONDS) && model != null) {
+                model.close();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    public Map<String, Object> status() {
+        return status;
+    }
+
+    /** Asks for a new scene; {@code apply} runs on the narrator's thread. False when unavailable or busy. */
+    public boolean direct(String request, Consumer<Scene> apply) {
+        return submit(() -> {
+            var messages = new java.util.ArrayList<ChatMessage>();
+            messages.add(SystemMessage.from(DIRECTOR));
+            messages.addAll(EXAMPLES);
+            messages.add(UserMessage.from(request));
+            long start = System.nanoTime();
+            var response = model.chat(ChatRequest.builder().messages(messages)
+                    .parameters(JinferChatRequestParameters.builder().grammar(GRAMMAR).temperature(0.0).maxOutputTokens(64).build()).build());
+            try {
+                JsonNode scene = json.readTree(response.aiMessage().text());
+                Log.debugf("Scene %s in %d ms", scene, (System.nanoTime() - start) / 1_000_000);
+                apply.accept(new Scene(scene.path("mood").asString(""), scene.path("palette").asString(""), scene.path("text").asString("")));
+            } catch (tools.jackson.core.JacksonException e) {
+                Log.warnf("Unusable scene: %s", response.aiMessage().text());
+            }
+        });
+    }
+
+    /** Streams a remark about {@code event} to the room, unless it spoke a moment ago. */
+    public void comment(String event) {
+        submit(() -> {
+            if (System.nanoTime() - lastSpoke < QUIET_NANOS) {
+                return;
+            }
+            long id = ++sentences;
+            var done = new CompletableFuture<Void>();
+            var request = ChatRequest.builder().messages(SystemMessage.from(COMMENTATOR), UserMessage.from("Event: " + event))
+                    .parameters(JinferChatRequestParameters.builder().temperature(0.7).maxOutputTokens(48).build()).build();
+            model.streaming().chat(request, new StreamingChatResponseHandler() {
+                @Override
+                public void onPartialResponse(String text) {
+                    broadcast.send(Map.of("t", "say", "id", id, "text", text));
+                }
+
+                @Override
+                public void onCompleteResponse(ChatResponse response) {
+                    done.complete(null);
+                }
+
+                @Override
+                public void onError(Throwable error) {
+                    done.completeExceptionally(error);
+                }
+            });
+            done.join();
+            lastSpoke = System.nanoTime();
+        });
+    }
+
+    private boolean submit(Runnable work) {
+        if (model == null) {
+            return false;
+        }
+        try {
+            thread.execute(() -> {
+                try {
+                    work.run();
+                } catch (RuntimeException e) {
+                    Log.warn("The narrator lost its words", e);
+                }
+            });
+            return true;
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            return false;
+        }
+    }
+
+    private void load() {
+        try {
+            model = JinferChatModel.builder().model(config.llm().model()).contextCapacity(2048).build();
+            status("ready", config.llm().model());
+        } catch (Exception | LinkageError e) {
+            Log.errorf("No LLM: %s. If your Hugging Face token has expired, start with HF_TOKEN_PATH=/dev/null", e.getMessage());
+            status("failed", config.llm().model());
+        }
+    }
+
+    private void status(String state, String name) {
+        status = Map.of("t", "llm", "state", state, "model", name);
+        broadcast.send(status);
+    }
+
+    private static String oneOf(List<String> words) {
+        return words.stream().map(w -> "\"" + w + "\"").collect(Collectors.joining(" | "));
+    }
+}

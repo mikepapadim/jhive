@@ -1,0 +1,226 @@
+package io.github.mikepapadim.jhive.room;
+
+import io.github.mikepapadim.jhive.GpuTurn;
+import io.github.mikepapadim.jhive.HiveConfig;
+import io.github.mikepapadim.jhive.gpu.CpuSwarm;
+import io.github.mikepapadim.jhive.gpu.GpuSwarm;
+import io.github.mikepapadim.jhive.gpu.Shape;
+import io.github.mikepapadim.jhive.gpu.StrokeFont;
+import io.github.mikepapadim.jhive.gpu.Swarm;
+import io.github.mikepapadim.jhive.learn.Learner;
+import io.github.mikepapadim.jhive.llm.Narrator;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import io.quarkus.logging.Log;
+import io.quarkus.runtime.ShutdownEvent;
+import io.quarkus.runtime.StartupEvent;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Singleton;
+import java.io.ByteArrayOutputStream;
+import java.lang.management.ManagementFactory;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.LockSupport;
+import java.util.zip.Deflater;
+
+/** The shared world: players, the current scene, and the loop that steps and streams the swarm. */
+@Singleton
+public class Hive {
+
+    private static final float PULL = 42f;
+    private static final long SHAPE_NANOS = Duration.ofSeconds(9).toNanos();
+    private static final long SCENE_NANOS = Duration.ofSeconds(25).toNanos();
+
+    private final HiveConfig config;
+    private final GpuTurn gpu;
+    private final Broadcast broadcast;
+    private final Learner learner;
+    private final Narrator narrator;
+    private final Timer stepTimer;
+    private final Map<String, Player> players = new ConcurrentHashMap<>();
+    private volatile boolean running;
+    private volatile Shape shape = Shape.NONE;
+    private volatile long shapeUntil;
+    private volatile Scene scene = Scene.DEFAULT;
+    private volatile long sceneUntil = Long.MAX_VALUE;
+    private volatile Map<String, Object> engine = Map.of("t", "engine", "state", "compiling");
+    private Thread thread;
+
+    Hive(HiveConfig config, GpuTurn gpu, Broadcast broadcast, Learner learner, Narrator narrator, MeterRegistry metrics) {
+        this.config = config;
+        this.gpu = gpu;
+        this.broadcast = broadcast;
+        this.learner = learner;
+        this.narrator = narrator;
+        stepTimer = Timer.builder("jhive.swarm.step").description("Simulate and render one frame").publishPercentiles(0.5, 0.95).register(metrics);
+        metrics.gaugeMapSize("jhive.players", List.of(), players);
+    }
+
+    void start(@Observes StartupEvent event) {
+        running = true;
+        thread = Thread.ofPlatform().name("jhive-swarm").daemon().start(this::run);
+        learner.start();
+        narrator.start();
+    }
+
+    void stop(@Observes ShutdownEvent event) throws InterruptedException {
+        running = false;
+        learner.stop();
+        narrator.stop();
+        thread.join(Duration.ofSeconds(5));
+    }
+
+    public boolean live() {
+        return "live".equals(engine.get("state"));
+    }
+
+    public Map<String, Object> engine() {
+        return engine;
+    }
+
+    public Scene scene() {
+        return scene;
+    }
+
+    public void join(String id, Player player) {
+        players.put(id, player);
+    }
+
+    public Player player(String id) {
+        return players.get(id);
+    }
+
+    public void leave(String id) {
+        players.remove(id);
+    }
+
+    /** Makes the swarm settle on a shape for a few seconds. */
+    public void form(Shape next) {
+        shape = next;
+        shapeUntil = System.nanoTime() + SHAPE_NANOS;
+    }
+
+    public void play(Scene next) {
+        scene = next;
+        sceneUntil = System.nanoTime() + SCENE_NANOS;
+        if (!next.text().isEmpty()) {
+            form(StrokeFont.write(next.text()));
+        }
+        broadcast.send(Map.of("t", "scene", "scene", next));
+    }
+
+    private void run() {
+        try (Swarm swarm = open()) {
+            form(StrokeFont.write("jHive"));
+            loop(swarm);
+        } catch (RuntimeException | LinkageError e) {
+            Log.error("The swarm stopped", e);
+            engine = Map.of("t", "engine", "state", "failed");
+            broadcast.send(engine);
+        }
+    }
+
+    /** Runs the first step too, because that is where TornadoVM compiles and a missing toolkit shows up. */
+    private Swarm open() {
+        if (config.gpu()) {
+            try {
+                var swarm = gpu.take(() -> {
+                    var candidate = new GpuSwarm(config.particles());
+                    candidate.step();
+                    return candidate;
+                });
+                return announce(swarm);
+            } catch (RuntimeException | LinkageError e) {
+                Log.warnf("No usable GPU (%s): simulating fewer particles on the CPU", e);
+            }
+        }
+        return announce(new CpuSwarm(config.cpuParticles()));
+    }
+
+    private Swarm announce(Swarm swarm) {
+        long uptime = ManagementFactory.getRuntimeMXBean().getUptime();
+        Log.infof("Swarm live: %,d particles on %s, %d ms after JVM start", swarm.count(), swarm.device(), uptime);
+        engine = Map.of("t", "engine", "state", "live", "device", swarm.device(), "gpu", swarm.gpu(), "particles", swarm.count(), "firstFrameMs", uptime);
+        broadcast.send(engine);
+        return swarm;
+    }
+
+    private void loop(Swarm swarm) {
+        long period = 1_000_000_000L / config.fps();
+        long start = System.nanoTime();
+        long next = start;
+        var deflater = new Deflater(Deflater.BEST_SPEED);
+        for (long tick = 0; running; tick++) {
+            long now = System.nanoTime();
+            direct(swarm, now, (now - start) / 1e9f, 1f / config.fps());
+            byte[] frame = gpu.take(swarm::step);
+            long took = System.nanoTime() - now;
+            stepTimer.record(Duration.ofNanos(took));
+            if (broadcast.size() > 0) {
+                broadcast.frame(compress(deflater, frame));
+                broadcast.send(Map.of("t", "tick", "ms", took / 1e6, "players", players.values()));
+            }
+            next = Math.max(next + period, System.nanoTime() - period);
+            LockSupport.parkNanos(next - System.nanoTime());
+        }
+        deflater.end();
+    }
+
+    private void direct(Swarm swarm, long now, float time, float dt) {
+        if (now > sceneUntil) {
+            sceneUntil = Long.MAX_VALUE;
+            scene = new Scene("calm", scene.palette(), "");
+            broadcast.send(Map.of("t", "scene", "scene", scene));
+        }
+        boolean shaped = shape.size() > 0 && now < shapeUntil;
+        float cx = Swarm.ASPECT / 2;
+        swarm.clearAttractors();
+        float flow = 0.10f;
+        float drag = 0.975f;
+        switch (scene.mood()) {
+            case "storm" -> {
+                flow = 0.9f;
+                drag = 0.985f;
+            }
+            case "vortex" -> {
+                swarm.attract(cx, 0.5f, 0.30f, 0.42f);
+                flow = 0.05f;
+            }
+            case "freeze" -> {
+                flow = 0;
+                drag = 0.80f;
+            }
+            case "scatter" -> swarm.attract(cx, 0.5f, -0.35f, 0);
+            case "pulse" -> swarm.attract(cx, 0.5f, 0.5f * (float) Math.sin(time * 6.0), 0.05f);
+            default -> {
+            }
+        }
+        if (shaped) {
+            swarm.clearAttractors();
+            flow = Math.min(flow, 0.12f);
+            drag = 0.86f;
+        }
+        for (Player p : players.values()) {
+            if (p.active) {
+                float strength = p.down ? 0.55f : 0.05f;
+                swarm.attract(p.x, p.y, p.push ? -strength : strength, p.down ? 0.25f : 0.02f);
+            }
+        }
+        swarm.physics(dt, time, drag, flow);
+        swarm.form(shaped ? shape : Shape.NONE, PULL);
+    }
+
+    private static byte[] compress(Deflater deflater, byte[] frame) {
+        deflater.reset();
+        deflater.setInput(frame);
+        deflater.finish();
+        var out = new ByteArrayOutputStream(frame.length / 2);
+        byte[] chunk = new byte[1 << 16];
+        while (!deflater.finished()) {
+            out.write(chunk, 0, deflater.deflate(chunk));
+        }
+        return out.toByteArray();
+    }
+}

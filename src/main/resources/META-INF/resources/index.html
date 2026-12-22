@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>jHive</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2l12 7v14l-12 7-12-7V9z' fill='%23ffb454'/></svg>">
+<link rel="stylesheet" href="hive.css">
+</head>
+<body data-tool="pull">
+<canvas id="swarm"></canvas>
+<canvas id="overlay"></canvas>
+
+<header>
+  <h1>jHive</h1>
+  <p id="device">Compiling GPU kernels</p>
+</header>
+
+<dl id="stats">
+  <div><dt>particles</dt><dd id="s-particles">–</dd></div>
+  <div><dt>GPU step</dt><dd id="s-step">–</dd></div>
+  <div><dt>frames/s</dt><dd id="s-fps">–</dd></div>
+  <div><dt>here now</dt><dd id="s-players">–</dd></div>
+</dl>
+
+<section id="brain" aria-label="Neural network">
+  <h2>Neural network</h2>
+  <p id="brain-state">waiting</p>
+  <canvas id="loss" width="480" height="96"></canvas>
+  <div id="maps"></div>
+  <ol id="classes"></ol>
+  <p id="teach-hint">Draw something, then click what it is. The last four are blank until you teach them.</p>
+</section>
+
+<section id="talk" aria-label="Chat">
+  <ol id="feed" aria-live="polite"></ol>
+  <p id="narrator"></p>
+  <form id="chat"><input id="chat-text" maxlength="120" autocomplete="off" aria-label="Tell the swarm what to do" placeholder="Tell the swarm what to do: “spin like a galaxy”"></form>
+</section>
+
+<nav id="tools" aria-label="Tools">
+  <button data-tool="pull" aria-pressed="true">Pull <kbd>1</kbd></button>
+  <button data-tool="push" aria-pressed="false">Push <kbd>2</kbd></button>
+  <button data-tool="draw" aria-pressed="false">Draw <kbd>3</kbd></button>
+</nav>
+<div id="offline" hidden>Connection lost. Reconnecting.</div>
+<script type="module" src="hive.js"></script>
+</body>
+</html>

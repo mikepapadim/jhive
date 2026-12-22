@@ -1,0 +1,210 @@
+import {Renderer} from './render.js';
+
+const $ = id => document.getElementById(id);
+const overlay = $('overlay'), pen = overlay.getContext('2d');
+const renderer = new Renderer($('swarm'));
+const ICONS = {
+  heart: 'M12 20C4 14 3 9 5 6.500c2-2.500 5.500-2 7 1 1.500-3 5-3.500 7-1 2 2.500 1 7.500-7 13.500z',
+  star: 'M12 3l2.700 6 6.300.600-4.800 4.300 1.500 6.500L12 17l-5.700 3.400 1.500-6.500L3 9.600 9.300 9z',
+  bolt: 'M13 2L5 14h6l-1 8 9-13h-7z',
+  smile: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 14c1.500 3 6.500 3 8 0M9 9v.500M15 9v.500',
+};
+const state = {me: 0, tool: 'pull', players: [], strokes: [], stroke: null, fade: 1, losses: [], fps: 0, frames: 0, canTeach: false, aspect: 16/9};
+let socket, retry = 500;
+
+function connect() {
+  socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/hive`);
+  socket.binaryType = 'arraybuffer';
+  socket.onopen = () => {
+    retry = 500; $('offline').hidden = true;
+    const name = new URLSearchParams(location.search).get('name') || localStorage.getItem('name');
+    if (name) send({t: 'name', name});
+  };
+  socket.onclose = () => { $('offline').hidden = false; setTimeout(connect, retry = Math.min(retry*1.6, 8000)); };
+  socket.onmessage = async e => typeof e.data === 'string' ? on[JSON.parse(e.data).t]?.(JSON.parse(e.data)) : frame(e.data);
+}
+const send = m => { if (socket.readyState === 1) socket.send(JSON.stringify(m)); };
+
+async function frame(buffer) {
+  const stream = new Blob([buffer]).stream().pipeThrough(new DecompressionStream('deflate'));
+  const planes = new Uint8Array(await new Response(stream).arrayBuffer());
+  if (planes.length === renderer.w*renderer.h*2) { renderer.frame(planes); state.frames++; }
+}
+
+const on = {
+  hello(m) {
+    state.me = m.id; state.aspect = m.width/m.height;
+    renderer.setSize(m.width, m.height);
+    state.mapSide = m.mapSide;
+    $('maps').replaceChildren(...Array.from({length: m.maps}, () => Object.assign(document.createElement('canvas'), {width: m.mapSide, height: m.mapSide})));
+    $('classes').replaceChildren(...m.classes.map((name, i) => {
+      const li = document.createElement('li'), b = document.createElement('button');
+      b.innerHTML = `<i></i><span>${ICONS[name] ? `<svg viewBox="0 0 24 24"><path d="${ICONS[name]}"/></svg>` : name}</span>`;
+      b.ariaLabel = `This is a ${name}`; b.disabled = true;
+      b.onclick = () => { send({t: 'teach', label: i}); canTeach(false); };
+      li.append(b); return li;
+    }));
+  },
+  engine(m) {
+    $('device').textContent = {compiling: 'Compiling GPU kernels', failed: 'The simulation stopped. See the server log.'}[m.state]
+      ?? `${m.device}, first frame ${(m.firstFrameMs/1000).toFixed(2)} s after JVM start`;
+    if (m.particles) $('s-particles').textContent = m.particles.toLocaleString('en');
+    document.querySelector('#stats div:nth-child(2) dt').textContent = m.gpu === false ? 'CPU step' : 'GPU step';
+  },
+  tick(m) {
+    state.players = m.players;
+    state.ms = state.ms ? state.ms*.93 + m.ms*.07 : m.ms;
+  },
+  brain(m) {
+    if (m.loss !== undefined) {
+      state.losses.push(m.loss); if (state.losses.length > 240) state.losses.shift();
+      plotLoss();
+    }
+    const accuracy = m.accuracy >= 0 ? `, ${(m.accuracy*100).toFixed(1)}% on MNIST` : '';
+    $('brain-state').textContent = {starting: 'waiting for the GPU', failed: 'stopped, see the server log'}[m.state] ?? `${m.state === 'learning' ? 'learning' : 'trained'}, step ${m.steps}${accuracy}`;
+  },
+  guess(m) {
+    const best = m.probabilities.indexOf(Math.max(...m.probabilities));
+    [...$('classes').querySelectorAll('button')].forEach((b, i) => {
+      b.querySelector('i').style.setProperty('--p', m.probabilities[i].toFixed(3));
+      b.classList.toggle('best', i === best);
+    });
+    const side = state.mapSide, max = Math.max(...m.maps, .01);
+    [...$('maps').children].forEach((c, k) => {
+      const g = c.getContext('2d'), image = g.createImageData(side, side);
+      for (let i = 0; i < side*side; i++) {
+        const v = m.maps[k*side*side+i]/max;
+        image.data.set([255*Math.min(1, v*1.5), 180*v, 84*v*v, 255*Math.min(1, v*2)], i*4);
+      }
+      g.putImageData(image, 0, 0);
+    });
+    if (m.player === state.me) canTeach(true);
+  },
+  taught(m) { line(m.name, 40, `taught the network a new ${$('classes').children[m.label].firstChild.ariaLabel.slice(10)}`); },
+  scene(m) { renderer.setPalette(m.scene.palette); },
+  chat(m) { line(m.name, m.hue, m.text); },
+  busy() { line('jHive', 40, 'The LLM is not available right now.'); },
+  llm(m) { $('chat-text').placeholder = {ready: 'Tell the swarm what to do: “spin like a galaxy”', loading: 'The LLM is loading'}[m.state] ?? 'Chat with the room'; },
+  say(m) {
+    const p = $('narrator');
+    if (state.saying !== m.id) { state.saying = m.id; p.textContent = ''; }
+    p.textContent += m.text; p.style.opacity = 1;
+    clearTimeout(state.quiet); state.quiet = setTimeout(() => p.style.opacity = 0, 9000);
+  },
+};
+
+function canTeach(yes) {
+  state.canTeach = yes;
+  $('classes').querySelectorAll('button').forEach(b => b.disabled = !yes);
+  $('teach-hint').classList.toggle('ask', yes);
+  $('teach-hint').textContent = yes ? 'What did you draw? Click it to teach the network.' : 'Draw something, then click what it is. The last four are blank until you teach them.';
+}
+function line(name, hue, text) {
+  const li = document.createElement('li'), b = document.createElement('b');
+  b.textContent = name; b.style.color = `hsl(${hue} 85% 70%)`;
+  li.append(b, ' ', text); $('feed').append(li);
+  while ($('feed').children.length > 5) $('feed').firstChild.remove();
+  setTimeout(() => li.style.opacity = 0, 14000); setTimeout(() => li.remove(), 15000);
+}
+function plotLoss() {
+  const c = $('loss'), g = c.getContext('2d'), v = state.losses, top = Math.max(.5, ...v);
+  g.clearRect(0, 0, c.width, c.height);
+  g.beginPath();
+  v.forEach((l, i) => g.lineTo(i/239*c.width, c.height-3-l/top*(c.height-8)));
+  g.strokeStyle = '#ffb454'; g.lineWidth = 2.5; g.stroke();
+}
+
+// The world covers the window, like CSS object-fit: fill, so every browser sees all of it.
+const world = e => [e.clientX/innerWidth*state.aspect, e.clientY/innerHeight];
+const screen = (x, y) => [x/state.aspect*innerWidth, y*innerHeight];
+function setTool(tool) {
+  state.tool = document.body.dataset.tool = tool;
+  document.querySelectorAll('#tools button').forEach(b => b.ariaPressed = String(b.dataset.tool === tool));
+}
+document.querySelectorAll('#tools button').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+addEventListener('keydown', e => {
+  if (e.target === $('chat-text')) { if (e.key === 'Escape') e.target.blur(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const tool = {1: 'pull', 2: 'push', 3: 'draw'}[e.key];
+  if (tool) setTool(tool);
+  else if (e.key === 'Enter' && e.target === document.body) { e.preventDefault(); $('chat-text').focus(); }
+});
+
+let moved = 0, finish;
+function move(e, down) {
+  const now = performance.now();
+  if (e.type === 'pointermove' && now-moved < 25) return;
+  moved = now;
+  const [x, y] = world(e);
+  send({t: 'move', x, y, down: down && state.tool !== 'draw', push: state.tool === 'push', active: state.tool !== 'draw'});
+  state.mine = [x, y];
+}
+overlay.onpointerdown = e => {
+  overlay.setPointerCapture(e.pointerId); document.activeElement.blur();
+  if (state.tool === 'draw') {
+    clearTimeout(finish);
+    if (state.done) { state.strokes = []; state.done = false; }
+    state.fade = 1; state.strokes.push(state.stroke = world(e));
+  }
+  move(e, true);
+};
+overlay.onpointermove = e => {
+  if (state.stroke) for (const c of e.getCoalescedEvents?.() ?? [e]) {
+    const p = world(c), s = state.stroke, n = s.length;
+    if (Math.hypot(p[0]-s[n-2], p[1]-s[n-1]) > .006 && n < 1200) s.push(...p);
+  }
+  move(e, e.buttons > 0);
+};
+overlay.onpointerup = overlay.onpointercancel = e => {
+  if (state.stroke) {
+    state.stroke = null;
+    // A short pause ends the doodle, so that shapes may take several strokes.
+    finish = setTimeout(() => { send({t: 'doodle', strokes: state.strokes}); state.done = true; }, 650);
+  }
+  move(e, false);
+};
+overlay.onpointerleave = () => { if (state.mine) send({t: 'move', x: state.mine[0], y: state.mine[1], active: false}); state.mine = null; };
+
+$('chat').onsubmit = e => {
+  e.preventDefault();
+  const text = $('chat-text').value.trim();
+  if (text) send({t: 'chat', text});
+  $('chat-text').value = '';
+};
+
+const shown = new Map();
+function drawOverlay() {
+  const ratio = Math.min(devicePixelRatio || 1, 2);
+  if (overlay.width !== (innerWidth*ratio | 0) || overlay.height !== (innerHeight*ratio | 0)) { overlay.width = innerWidth*ratio; overlay.height = innerHeight*ratio; }
+  pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+  pen.clearRect(0, 0, innerWidth, innerHeight);
+  if (state.done) state.fade = Math.max(0, state.fade-.03);
+  pen.lineCap = pen.lineJoin = 'round'; pen.lineWidth = 7;
+  pen.strokeStyle = `rgba(255,255,255,${state.fade})`;
+  for (const s of state.strokes) {
+    pen.beginPath();
+    for (let i = 0; i < s.length; i += 2) pen.lineTo(...screen(s[i], s[i+1]));
+    pen.stroke();
+  }
+  for (const p of state.players) {
+    if (!p.active) { shown.delete(p.id); continue; }
+    const mine = p.id === state.me && state.mine;
+    const at = shown.get(p.id) ?? [p.x, p.y];
+    at[0] += ((mine ? mine[0] : p.x)-at[0])*(mine ? 1 : .35); at[1] += ((mine ? mine[1] : p.y)-at[1])*(mine ? 1 : .35);
+    shown.set(p.id, at);
+    const [x, y] = screen(...at), r = p.down ? 15 : 8;
+    pen.strokeStyle = pen.fillStyle = `hsl(${p.hue} 90% 70%)`; pen.lineWidth = 2;
+    pen.beginPath(); pen.arc(x, y, r, 0, 7); pen.stroke();
+    pen.beginPath(); pen.arc(x, y, 2.5, 0, 7); pen.fill();
+    pen.font = '600 13px "Avenir Next","Segoe UI",Ubuntu,system-ui,sans-serif'; pen.strokeStyle = '#04060ad0'; pen.lineWidth = 4;
+    pen.strokeText(p.name, x+r+6, y+4); pen.fillText(p.name, x+r+6, y+4);
+  }
+}
+function loop(now) { renderer.draw(now); drawOverlay(); requestAnimationFrame(loop); }
+setInterval(() => {
+  $('s-fps').textContent = state.frames; state.frames = 0;
+  $('s-step').textContent = state.ms ? `${state.ms.toFixed(1)} ms` : '–';
+  $('s-players').textContent = state.players.length || '–';
+}, 1000);
+connect();
+requestAnimationFrame(loop);
