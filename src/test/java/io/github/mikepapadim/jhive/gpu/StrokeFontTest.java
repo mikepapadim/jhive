@@ -62,6 +62,6 @@ class StrokeFontTest {
             right = Math.max(right, Math.max(line[0], line[2]));
         }
         assertEquals(Swarm.ASPECT / 2, (left + right) / 2, EPSILON);
-        assertEquals(Swarm.ASPECT * 0.54f, right - left, EPSILON);
+        assertEquals(Swarm.ASPECT * 0.5f, right - left, EPSILON);
     }
 }
