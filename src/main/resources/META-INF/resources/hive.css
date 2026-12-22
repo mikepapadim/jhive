@@ -5,7 +5,7 @@ canvas{display:block}
 #swarm,#overlay{position:fixed;inset:0;width:100%;height:100%}
 #overlay{touch-action:none;cursor:none}
 body[data-tool=draw] #overlay{cursor:crosshair}
-header{position:fixed;left:28px;top:22px;pointer-events:none}
+body>header{position:fixed;left:28px;top:22px;pointer-events:none}
 h1{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1}
 #device{margin-top:7px;color:var(--dim);font:12px var(--mono)}
 #stats{position:fixed;left:28px;top:92px;display:grid;gap:9px;pointer-events:none}
@@ -39,6 +39,18 @@ input::placeholder{color:var(--dim)}
 #tools button[aria-pressed=true]{background:var(--ink);color:#0a0d14}
 kbd{margin-left:4px;font:11px var(--mono);opacity:.6}
 :focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+#xray{position:fixed;inset:24px;width:auto;height:auto;max-width:none;max-height:none;padding:20px 22px;color:var(--ink);background:#070a10e0;border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(10px)}
+#xray[open]{display:flex;flex-direction:column}
+#xray::backdrop{background:none}
+#xray header{display:flex;justify-content:space-between;align-items:center}
+#xray h2{font-size:20px}
+#xray h3{margin-bottom:8px;font-size:13px;font-weight:600;color:var(--hot)}
+#xray header button{padding:7px 12px;color:var(--ink);background:#ffffff14;border:0;border-radius:6px;font:600 13px var(--sans);cursor:pointer}
+#jvm{margin:4px 0 14px;color:var(--dim);font:12.5px var(--mono)}
+.panes{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.panes section{min-width:0;min-height:0;display:flex;flex-direction:column}
+pre{flex:1;overflow:auto;padding:14px;background:#00000080;border-radius:8px;font:12.5px/1.55 var(--mono);tab-size:4}
+pre .k{color:#7fb6ff}pre .c{color:#7d8799;font-style:italic}pre .n{color:#ffb454}pre .g{color:#8ff0b4}
 #offline{position:fixed;left:50%;top:20px;transform:translateX(-50%);padding:8px 14px;background:#7a1f1f;border-radius:6px}
-@media(max-width:760px){#brain{top:auto;right:12px;bottom:128px;width:216px;padding:10px}#brain h2,#loss,#maps,#teach-hint:not(.ask){display:none}#classes button{height:30px;font-size:12px}header{left:14px;top:14px}#stats{left:14px;top:76px}#talk{left:12px;bottom:66px;width:calc(100vw - 24px)}#tools{right:12px;bottom:12px}kbd{display:none}}
+@media(max-width:760px){#xray{inset:8px;padding:12px}.panes{grid-template-columns:1fr}#stats div:nth-child(n+4):not(:last-child){display:none}#brain{top:auto;right:12px;bottom:128px;width:216px;padding:10px}#brain h2,#loss,#maps,#teach-hint:not(.ask){display:none}#classes button{height:30px;font-size:12px}body>header{left:14px;top:14px}#stats{left:14px;top:76px}#talk{left:12px;bottom:66px;width:calc(100vw - 24px)}#tools{right:12px;bottom:12px}kbd{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

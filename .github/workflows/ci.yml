@@ -21,7 +21,7 @@ jobs:
       - name: Start from a Leyden AOT cache
         working-directory: target/quarkus-app
         run: |
-          flags="--enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector -Djhive.llm.enabled=false -Djhive.learn.enabled=false"
+          flags="--enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector -XX:+UseCompactObjectHeaders -Djhive.llm.enabled=false -Djhive.learn.enabled=false"
           up() { timeout 60 sh -c 'until curl -sf localhost:8080/q/health/ready; do sleep 0.2; done'; }
           java $flags -XX:AOTCacheOutput=jhive.aot -jar quarkus-run.jar & up; kill $!; wait $! || true
           java $flags -XX:AOTCache=jhive.aot -XX:AOTMode=on -jar quarkus-run.jar & up; kill $!

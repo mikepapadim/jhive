@@ -29,7 +29,8 @@ public final class SwarmKernels {
     public static final int P_FLOW = 5;
     public static final int P_EXPOSURE = 6;
     public static final int P_PULL = 7;
-    public static final int PARAMS = 8;
+    public static final int P_GRAVITY = 8;
+    public static final int PARAMS = 9;
 
     /** Physics steps per frame. */
     public static final int SUBSTEPS = 4;
@@ -48,13 +49,16 @@ public final class SwarmKernels {
     }
 
     /** Moves one particle a frame ahead, adding it to every pixel it lands on: that is the motion blur. */
-    public static void step(KernelContext ctx, FloatArray particles, FloatArray segments, FloatArray attractors, FloatArray params, IntArray accum, int width, int height) {
+    public static void step(KernelContext ctx, FloatArray particles, FloatArray segments, FloatArray attractors, FloatArray params, FloatArray field,
+            IntArray accum, IntArray mass, int width, int height) {
         for (int s = 0; s < SUBSTEPS; s++) {
-            int hit = integrate(ctx.globalIdx, particles, segments, attractors, params, width, height);
+            int hit = integrate(ctx.globalIdx, particles, segments, attractors, params, field, width, height);
             int cell = hit & CELL_MASK;
             ctx.atomicAdd(accum, cell, 1);
             ctx.atomicAdd(accum, width * height + cell, hit >>> SPEED_SHIFT);
         }
+        int p = ctx.globalIdx * 4;
+        ctx.atomicAdd(mass, Gravity.cell(particles.get(p), particles.get(p + 1)), 1);
     }
 
     /** Tone-maps the planes into two bytes per pixel: log density, then mean speed. */
@@ -82,7 +86,7 @@ public final class SwarmKernels {
     }
 
     /** Advances particle {@code i}; returns its pixel in the low 20 bits and its speed above them. */
-    static int integrate(int i, FloatArray particles, FloatArray segments, FloatArray attractors, FloatArray params, int width, int height) {
+    static int integrate(int i, FloatArray particles, FloatArray segments, FloatArray attractors, FloatArray params, FloatArray field, int width, int height) {
         int p = i * 4;
         float aspect = (float) width / height;
         float x = particles.get(p);
@@ -100,6 +104,15 @@ public final class SwarmKernels {
         float ty = y * 12.0f + time * 0.37f;
         float ax = flow * (TornadoMath.sin(sx) * TornadoMath.cos(sy) * 6.0f + TornadoMath.sin(tx) * TornadoMath.cos(ty) * 6.0f);
         float ay = -flow * (TornadoMath.cos(sx) * TornadoMath.sin(sy) * 5.0f + TornadoMath.cos(tx) * TornadoMath.sin(ty) * 6.5f);
+
+        // The pull of all other particles: downhill on the potential they create together.
+        float gravity = params.get(P_GRAVITY);
+        if (gravity > 0.0f) {
+            float h = 1.0f / Gravity.RESOLUTION;
+            float slope = gravity * 0.5f * Gravity.RESOLUTION;
+            ax -= (Gravity.potential(field, x + h, y) - Gravity.potential(field, x - h, y)) * slope;
+            ay -= (Gravity.potential(field, x, y + h) - Gravity.potential(field, x, y - h)) * slope;
+        }
 
         int attractorCount = (int) params.get(P_ATTRACTORS);
         for (int a = 0; a < attractorCount; a++) {

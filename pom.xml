@@ -11,11 +11,14 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <quarkus.version>4.0.2</quarkus.version>
     <jitnn.version>0.3.0</jitnn.version>
+    <!-- Newer than the one jitNN brings: 8.3.1 added MathDx Tile -->
+    <tornadovm.version>8.3.1-jdk22plus</tornadovm.version>
     <jinfer.version>0.4.1</jinfer.version>
     <langchain4j.version>1.24.0</langchain4j.version>
     <surefire.version>3.5.4</surefire.version>
     <!-- mvn test -Dgroups=gpu -DexcludedGroups= runs the tests that need CUDA -->
     <excludedGroups>gpu</excludedGroups>
+    <gpuFlags/>
   </properties>
   <dependencyManagement>
     <dependencies>
@@ -32,17 +35,17 @@
     <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-smallrye-health</artifactId></dependency>
     <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-micrometer-registry-prometheus</artifactId></dependency>
     <!-- GPU: TornadoVM from Maven Central, no SDK -->
-    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-api</artifactId></dependency>
-    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-runtime</artifactId></dependency>
-    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-drivers-cuda</artifactId></dependency>
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-api</artifactId><version>${tornadovm.version}</version></dependency>
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-runtime</artifactId><version>${tornadovm.version}</version></dependency>
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-drivers-cuda</artifactId><version>${tornadovm.version}</version></dependency>
     <!-- jitNN's code refers to every TornadoVM library module -->
-    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-cublas</artifactId></dependency>
-    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-cudnn</artifactId></dependency>
-    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-cufft</artifactId></dependency>
-    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-cusparse</artifactId></dependency>
-    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-cutlass</artifactId></dependency>
-    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-mlx</artifactId></dependency>
-    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-nccl</artifactId></dependency>
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-cublas</artifactId><version>${tornadovm.version}</version></dependency>
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-cudnn</artifactId><version>${tornadovm.version}</version></dependency>
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-cufft</artifactId><version>${tornadovm.version}</version></dependency>
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-cusparse</artifactId><version>${tornadovm.version}</version></dependency>
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-cutlass</artifactId><version>${tornadovm.version}</version></dependency>
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-mlx</artifactId><version>${tornadovm.version}</version></dependency>
+    <dependency><groupId>io.github.beehive-lab</groupId><artifactId>tornado-nccl</artifactId><version>${tornadovm.version}</version></dependency>
     <dependency><groupId>ai.beestream</groupId><artifactId>jitnn-nn</artifactId></dependency>
     <!-- LLM, in process, on the CPU -->
     <dependency><groupId>com.qxotic</groupId><artifactId>jinfer-langchain4j</artifactId></dependency>
@@ -53,6 +56,11 @@
     <dependency><groupId>io.rest-assured</groupId><artifactId>rest-assured</artifactId><scope>test</scope></dependency>
   </dependencies>
   <build>
+    <resources>
+      <resource><directory>src/main/resources</directory></resource>
+      <!-- Shown by the X-ray view -->
+      <resource><directory>src/main/java</directory><includes><include>**/SwarmKernels.java</include></includes></resource>
+    </resources>
     <plugins>
       <plugin>
         <groupId>io.quarkus.platform</groupId><artifactId>quarkus-maven-plugin</artifactId><version>${quarkus.version}</version><extensions>true</extensions>
@@ -61,7 +69,7 @@
       <plugin><artifactId>maven-compiler-plugin</artifactId><version>3.14.1</version><configuration><parameters>true</parameters></configuration></plugin>
       <plugin>
         <artifactId>maven-surefire-plugin</artifactId><version>${surefire.version}</version>
-        <configuration><argLine>--enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector -Djitnn.backend=cpu</argLine><excludedGroups>${excludedGroups}</excludedGroups><systemPropertyVariables><java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager></systemPropertyVariables></configuration>
+        <configuration><argLine>--enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector -Djitnn.backend=cpu ${gpuFlags}</argLine><excludedGroups>${excludedGroups}</excludedGroups><systemPropertyVariables><java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager></systemPropertyVariables></configuration>
       </plugin>
     </plugins>
   </build>

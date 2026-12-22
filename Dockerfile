@@ -20,9 +20,9 @@ USER jhive
 WORKDIR /home/jhive/app
 COPY --from=build --chown=jhive /src/target/quarkus-app/ ./
 # Records the AOT cache with this image's JDK. There is no GPU during a build, so this run uses the CPU.
-RUN java --enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector -XX:AOTCacheOutput=jhive.aot \
+RUN java --enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector -XX:+UseCompactObjectHeaders -XX:AOTCacheOutput=jhive.aot \
       -Djhive.gpu=false -Djhive.llm.enabled=false -Djhive.learn.enabled=false -jar quarkus-run.jar & \
     pid=$!; sleep 8; kill $pid; wait $pid; test -s jhive.aot
 VOLUME /home/jhive/.jhive /home/jhive/.cache
 EXPOSE 8080
-CMD ["java", "--enable-native-access=ALL-UNNAMED", "--add-modules", "jdk.incubator.vector", "-XX:AOTCache=jhive.aot", "-jar", "quarkus-run.jar"]
+CMD ["java", "--enable-native-access=ALL-UNNAMED", "--add-modules", "jdk.incubator.vector", "-XX:+UseCompactObjectHeaders", "-XX:AOTCache=jhive.aot", "-jar", "quarkus-run.jar"]

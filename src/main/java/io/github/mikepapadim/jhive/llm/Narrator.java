@@ -40,7 +40,7 @@ public class Narrator {
             """.formatted(Scene.MAX_TEXT, oneOf(Scene.MOODS), oneOf(Scene.PALETTES));
     private static final String DIRECTOR = """
             You direct a swarm of glowing particles. Turn the request into JSON.
-            mood: calm (slow drift), storm (wild, fast), vortex (spin, galaxy, tornado), freeze (stop, still), scatter (explode, spread), pulse (heartbeat, beat).
+            mood: calm (slow drift), storm (wild, fast), vortex (spin, galaxy, tornado), freeze (stop, still), scatter (explode, spread), pulse (heartbeat, beat), gravity (collapse, black hole, universe, stars forming).
             palette: ember (red, fire), aurora (green), ice (blue, cold), neon (pink, purple), gold (yellow, sun).
             text: only when asked to write, spell or say a word, that word in capitals; otherwise empty.""";
     private static final List<ChatMessage> EXAMPLES = List.of(
@@ -48,6 +48,7 @@ public class Narrator {
             UserMessage.from("write hello in blue"), AiMessage.from("{\"mood\":\"calm\",\"palette\":\"ice\",\"text\":\"HELLO\"}"),
             UserMessage.from("set everything on fire"), AiMessage.from("{\"mood\":\"storm\",\"palette\":\"ember\",\"text\":\"\"}"),
             UserMessage.from("spell java with golden light"), AiMessage.from("{\"mood\":\"calm\",\"palette\":\"gold\",\"text\":\"JAVA\"}"),
+            UserMessage.from("collapse into a black hole"), AiMessage.from("{\"mood\":\"gravity\",\"palette\":\"ember\",\"text\":\"\"}"),
             UserMessage.from("stop moving"), AiMessage.from("{\"mood\":\"freeze\",\"palette\":\"ice\",\"text\":\"\"}"));
     private static final String COMMENTATOR = "You are the witty narrator of a shared canvas of glowing particles. "
             + "React to the event in one short, playful sentence. No hashtags, no quotes.";

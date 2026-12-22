@@ -45,8 +45,10 @@ public abstract sealed class Swarm implements AutoCloseable permits GpuSwarm, Cp
         return count;
     }
 
-    /** Sets the coming frame: its length, the time it starts at, and the fraction of speed kept over it. */
-    public final void physics(float dt, float time, float drag, float flow) {
+    /** Sets the coming frame: its length, the time it starts at, and the fraction of speed kept over it. Gravity is
+     * the pull of the whole swarm at distance 1. */
+    public final void physics(float dt, float time, float drag, float flow, float gravity) {
+        params.set(SwarmKernels.P_GRAVITY, gravity);
         params.set(SwarmKernels.P_DT, dt / SwarmKernels.SUBSTEPS);
         params.set(SwarmKernels.P_TIME, time);
         params.set(SwarmKernels.P_DRAG, (float) Math.pow(drag, 1.0 / SwarmKernels.SUBSTEPS));
@@ -83,6 +85,14 @@ public abstract sealed class Swarm implements AutoCloseable permits GpuSwarm, Cp
     public abstract String device();
 
     public abstract boolean gpu();
+
+    /** What solves for gravity. */
+    public abstract String solver();
+
+    /** The source TornadoVM generated for this swarm's kernels, or nothing on the CPU. */
+    public String generatedKernel() {
+        return "";
+    }
 
     @Override
     public abstract void close();

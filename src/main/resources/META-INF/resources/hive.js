@@ -47,7 +47,7 @@ const on = {
   },
   engine(m) {
     $('device').textContent = {compiling: 'Compiling GPU kernels', failed: 'The simulation stopped. See the server log.'}[m.state]
-      ?? `${m.device}, first frame ${(m.firstFrameMs/1000).toFixed(2)} s after JVM start`;
+      ?? `${m.device}, gravity by ${m.solver}, first frame ${(m.firstFrameMs/1000).toFixed(2)} s after JVM start`;
     if (m.particles) $('s-particles').textContent = m.particles.toLocaleString('en');
     document.querySelector('#stats div:nth-child(2) dt').textContent = m.gpu === false ? 'CPU step' : 'GPU step';
   },
@@ -83,6 +83,12 @@ const on = {
   taught(m) { line(m.name, 40, `taught the network a new ${$('classes').children[m.label].firstChild.ariaLabel.slice(10)}`); },
   scene(m) { renderer.setPalette(m.scene.palette); },
   chat(m) { line(m.name, m.hue, m.text); },
+  jvm(m) {
+    $('s-pause').textContent = m.collections ? `${m.worstPauseMs.toFixed(1)} ms` : 'none yet';
+    $('s-threads').textContent = m.virtualThreads.toLocaleString('en');
+    $('jvm').textContent = [`JDK ${m.java}`, `Leyden AOT cache ${m.aot ? 'on' : 'off'}`, `compact object headers ${m.compactHeaders ? 'on' : 'off'}`,
+      `${m.heapMb} MB heap`, `${m.collections} collections`].join('   ');
+  },
   busy() { line('jHive', 40, 'The LLM is not available right now.'); },
   llm(m) { $('chat-text').placeholder = {ready: 'Tell the swarm what to do: “spin like a galaxy”', loading: 'The LLM is loading'}[m.state] ?? 'Chat with the room'; },
   say(m) {
@@ -119,16 +125,38 @@ const world = e => [e.clientX/innerWidth*state.aspect, e.clientY/innerHeight];
 const screen = (x, y) => [x/state.aspect*innerWidth, y*innerHeight];
 function setTool(tool) {
   state.tool = document.body.dataset.tool = tool;
-  document.querySelectorAll('#tools button').forEach(b => b.ariaPressed = String(b.dataset.tool === tool));
+  document.querySelectorAll('#tools [data-tool]').forEach(b => b.ariaPressed = String(b.dataset.tool === tool));
 }
-document.querySelectorAll('#tools button').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+document.querySelectorAll('#tools [data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
 addEventListener('keydown', e => {
   if (e.target === $('chat-text')) { if (e.key === 'Escape') e.target.blur(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const tool = {1: 'pull', 2: 'push', 3: 'draw'}[e.key];
-  if (tool) setTool(tool);
+  if (e.key === 'x' || e.key === 'X') xray();
+  else if (tool) setTool(tool);
   else if (e.key === 'Enter' && e.target === document.body) { e.preventDefault(); $('chat-text').focus(); }
 });
+
+// Shows the kernel's source beside what TornadoVM made of it.
+function highlight(source) {
+  const html = source.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return html.replace(/(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|\b(static|public|private|final|return|if|else|for|while|do|break|void|int|float|long|bool|char|unsigned|uint|double|const|__global__|extern|inline|__device__)\b|\b(ctx\.\w+|atomicAdd|atomic_\w+|get_global_id|blockIdx\.\w|blockDim\.\w|threadIdx\.\w|TornadoMath\.\w+|sinf?|cosf?|sqrtf?|fminf?|fmaxf?)\b|\b(0x[\dA-Fa-f]+|\d+(?:\.\d+)?(?:[eE][-+]?\d+)?[fFuUlL]*)\b/g,
+    (all, c, k, g, n) => `<span class="${c ? 'c' : k ? 'k' : g ? 'g' : 'n'}">${all}</span>`);
+}
+async function xray() {
+  if ($('xray').open) return $('xray').close();
+  $('xray').showModal();
+  if (state.xray) return;
+  const {java, generated} = await (await fetch('api/xray')).json();
+  state.xray = true;
+  const lines = java.split('\n'), indent = lines.map(l => l.replace(/^ {4}/, ''));
+  const cut = name => { const from = lines.findIndex(l => new RegExp(`^    (public )?static \\w+ ${name}\\(`).test(l)), to = lines.findIndex((l, i) => i > from && l === '    }'); return indent.slice(from-1, to+1).join('\n'); };
+  $('x-java').innerHTML = highlight(`${cut('step')}\n\n${cut('integrate')}`);
+  // Start at the kernel that moves the particles; the file also holds the other two.
+  const kernel = generated.split(/(?=^extern "C"|^__global__|^#include[^\n]*\n(?![\s\S]*^#include))/m).find(k => /void\s+\w*step\w*\s*\(/.test(k)) ?? generated;
+  $('x-cuda').innerHTML = generated ? highlight(kernel.trim()) : 'No GPU here: the Java on the left is running on the CPU.';
+}
+$('xray-open').onclick = xray; $('xray-close').onclick = () => $('xray').close();
 
 let moved = 0, finish;
 function move(e, down) {

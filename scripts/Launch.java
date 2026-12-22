@@ -60,7 +60,7 @@ class Launch {
         app = app.toRealPath();
 
         List<String> command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                "--enable-native-access=ALL-UNNAMED", "--add-modules", "jdk.incubator.vector"));
+                "--enable-native-access=ALL-UNNAMED", "--add-modules", "jdk.incubator.vector", "-XX:+UseCompactObjectHeaders"));
         if (aot) {
             Path cache = cache(app);
             boolean ready = Files.exists(cache);

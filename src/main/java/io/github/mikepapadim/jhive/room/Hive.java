@@ -18,6 +18,7 @@ import jakarta.enterprise.event.Observes;
 import jakarta.inject.Singleton;
 import java.io.ByteArrayOutputStream;
 import java.lang.management.ManagementFactory;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -47,6 +48,7 @@ public class Hive {
     private volatile Scene scene = Scene.DEFAULT;
     private volatile long sceneUntil = Long.MAX_VALUE;
     private volatile Map<String, Object> engine = Map.of("t", "engine", "state", "compiling");
+    private volatile String generatedKernel = "";
     private Thread thread;
 
     Hive(HiveConfig config, GpuTurn gpu, Broadcast broadcast, Learner learner, Narrator narrator, MeterRegistry metrics) {
@@ -61,9 +63,9 @@ public class Hive {
 
     void start(@Observes StartupEvent event) {
         // TornadoVM caches compiled kernels under its home, which would otherwise be a shared SDK folder.
-        if (System.getProperty("tornado.home") == null) {
-            System.setProperty("tornado.home", Path.of(System.getProperty("user.home"), ".jhive", "tornado").toString());
-        }
+        Path home = Path.of(System.getProperty("user.home"), ".jhive", "tornado");
+        System.getProperties().putIfAbsent("tornado.home", home.toString());
+        System.getProperties().putIfAbsent(GpuSwarm.PRINT_TO, home.resolve("swarm-" + ProcessHandle.current().pid() + ".cu").toString());
         running = true;
         thread = Thread.ofPlatform().name("jhive-swarm").daemon().start(this::run);
         narrator.start();
@@ -82,6 +84,10 @@ public class Hive {
 
     public Map<String, Object> engine() {
         return engine;
+    }
+
+    public String generatedKernel() {
+        return generatedKernel;
     }
 
     public Scene scene() {
@@ -125,16 +131,10 @@ public class Hive {
         }
     }
 
-    /** Runs the first step too, because that is where TornadoVM compiles and a missing toolkit shows up. */
     private Swarm open() {
         if (config.gpu()) {
             try {
-                var swarm = gpu.take(() -> {
-                    var candidate = new GpuSwarm(config.particles());
-                    candidate.step();
-                    return candidate;
-                });
-                return announce(swarm);
+                return announce(gpu.take(this::openGpu));
             } catch (RuntimeException | Error e) {
                 // TornadoVM reports some set-up problems as Errors.
                 Log.warnf("No usable GPU (%s): simulating fewer particles on the CPU", e);
@@ -143,10 +143,35 @@ public class Hive {
         return announce(new CpuSwarm(config.cpuParticles()));
     }
 
+    private Swarm openGpu() {
+        Path nvcc = toolkit("nvcc", "toolkit/bin/nvcc");
+        Path mathDx = toolkit("mathdx.home", "mathdx-tile");
+        if (nvcc != null && mathDx != null) {
+            try {
+                return new GpuSwarm(config.particles(), GpuSwarm.Solver.MATHDX_TILE);
+            } catch (RuntimeException | Error e) {
+                Log.warnf("MathDx Tile is installed but did not work (%s): using cuFFT", e);
+            }
+        }
+        return new GpuSwarm(config.particles(), GpuSwarm.Solver.CUFFT);
+    }
+
+    /** Points a TornadoVM setting at a tool that scripts/install-mathdx.sh installed, unless it is set already. */
+    private static Path toolkit(String setting, String path) {
+        String property = "tornado.cuda." + setting;
+        Path installed = Path.of(System.getProperty("user.home"), ".jhive", path);
+        if (System.getProperty(property) == null && Files.exists(installed)) {
+            System.setProperty(property, installed.toString());
+        }
+        String value = System.getProperty(property);
+        return value == null ? null : Path.of(value);
+    }
+
     private Swarm announce(Swarm swarm) {
+        generatedKernel = swarm.generatedKernel();
         long uptime = ManagementFactory.getRuntimeMXBean().getUptime();
-        Log.infof("Swarm live: %,d particles on %s, %d ms after JVM start", swarm.count(), swarm.device(), uptime);
-        engine = Map.of("t", "engine", "state", "live", "device", swarm.device(), "gpu", swarm.gpu(), "particles", swarm.count(), "firstFrameMs", uptime);
+        Log.infof("Swarm live: %,d particles on %s, gravity by %s, %d ms after JVM start", swarm.count(), swarm.device(), swarm.solver(), uptime);
+        engine = Map.of("t", "engine", "state", "live", "device", swarm.device(), "gpu", swarm.gpu(), "solver", swarm.solver(), "particles", swarm.count(), "firstFrameMs", uptime);
         broadcast.send(engine);
         // Only now, so that compiling the network does not delay the first frame.
         learner.start();
@@ -185,6 +210,7 @@ public class Hive {
         swarm.clearAttractors();
         float flow = 0.10f;
         float drag = 0.975f;
+        float gravity = 0.10f;
         switch (scene.mood()) {
             case "storm" -> {
                 flow = 0.9f;
@@ -200,7 +226,13 @@ public class Hive {
             }
             case "freeze" -> {
                 flow = 0;
+                gravity = 0;
                 drag = 0.80f;
+            }
+            case "gravity" -> {
+                gravity = 0.75f;
+                drag = 0.992f;
+                flow = 0.03f;
             }
             case "scatter" -> swarm.attract(cx, 0.5f, -0.35f, 0);
             case "pulse" -> swarm.attract(cx, 0.5f, 0.5f * (float) Math.sin(time * 6.0), 0.05f);
@@ -209,6 +241,7 @@ public class Hive {
         }
         if (shaped) {
             swarm.clearAttractors();
+            gravity = 0;
             flow = Math.min(flow, 0.12f);
             drag = 0.86f;
         }
@@ -218,7 +251,7 @@ public class Hive {
                 swarm.attract(p.x, p.y, p.push ? -strength : strength, p.down ? 0.25f : 0.02f);
             }
         }
-        swarm.physics(dt, time, drag, flow);
+        swarm.physics(dt, time, drag, flow, gravity);
         swarm.form(shaped ? shape : Shape.NONE, PULL);
     }
 

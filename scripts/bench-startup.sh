@@ -11,7 +11,7 @@ port=18473
 work=$(mktemp -d)
 trap 'kill "${pid:-}" 2>/dev/null || true; rm -rf "$work"' EXIT
 cd target/quarkus-app
-flags=(--enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector -Dquarkus.http.port=$port
+flags=(--enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector -XX:+UseCompactObjectHeaders -Dquarkus.http.port=$port
        -Djhive.learn.enabled=false -Djhive.llm.enabled=false)
 
 # Starts jHive with the given extra flags; sets $http and $frame to milliseconds since launch.
