@@ -15,6 +15,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.zip.ZipInputStream;
 
 /**
@@ -87,7 +89,7 @@ class Launch {
 
         List<String> command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "--enable-native-access=ALL-UNNAMED", "-XX:+UseCompactObjectHeaders"));
-        List<String> modules = modules(options.vmArgs());
+        List<String> modules = modules(options.vmArgs(), Launch::hasGpu);
         command.addAll(modules);
         if (options.aot()) {
             Path cache = cache(app, modules);
@@ -118,9 +120,34 @@ class Launch {
         return args[i];
     }
 
-    /** Only the language model needs the Vector API, and with an incubator module the JVM can use less of its AOT cache. */
-    static List<String> modules(List<String> vmArgs) {
-        return vmArgs.contains("-Djhive.llm.enabled=false") ? List.of() : List.of("--add-modules", "jdk.incubator.vector");
+    /**
+     * With an incubator module the JVM can use less of its AOT cache. The language model needs the Vector API, and so does
+     * the neural network without a GPU, so it is left out only when neither will run on the CPU.
+     */
+    static List<String> modules(List<String> vmArgs, BooleanSupplier hasGpu) {
+        boolean cpu = !vmArgs.contains("-Djhive.llm.enabled=false") || vmArgs.contains("-Djhive.gpu=false")
+                || vmArgs.stream().anyMatch(a -> a.startsWith("-Djitnn.backend=")) || !hasGpu.getAsBoolean();
+        return cpu ? List.of("--add-modules", "jdk.incubator.vector") : List.of();
+    }
+
+    /** Whether the NVIDIA driver answers and lists a GPU. False when in doubt, which only costs start-up time. */
+    static boolean hasGpu() {
+        if (System.getenv("CUDA_VISIBLE_DEVICES") != null) {
+            return false; // It may hide the GPU, and nvidia-smi ignores it.
+        }
+        try {
+            Process smi = new ProcessBuilder("nvidia-smi", "-L").redirectErrorStream(true).start();
+            if (!smi.waitFor(1, TimeUnit.SECONDS)) {
+                smi.destroyForcibly();
+                return false;
+            }
+            return smi.exitValue() == 0 && new String(smi.getInputStream().readAllBytes()).startsWith("GPU ");
+        } catch (IOException e) {
+            return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
     }
 
     /** Named after the JDK, the build and the modules, so that changing any of them records a new cache. */

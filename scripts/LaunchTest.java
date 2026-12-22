@@ -76,8 +76,11 @@ class LaunchTest {
         check(parsed.app().equals(Path.of("local build")) && !parsed.aot(), "local build or AOT flag");
         check(parsed.vmArgs().equals(List.of("-Djhive.gpu=false", "-Djhive.llm.enabled=false",
                 "-Dexample=value", "-Xmx512m", "-Dquarkus.http.port=18200")), "VM arguments");
-        check(Launch.modules(defaults.vmArgs()).contains("jdk.incubator.vector"), "the language model needs the Vector API");
-        check(Launch.modules(parsed.vmArgs()).isEmpty(), "Vector API without the language model");
+        check(vector(true), "the language model needs the Vector API");
+        check(!vector(true, "--no-llm"), "nothing needs the Vector API with a GPU and no language model");
+        check(vector(true, "--no-llm", "--cpu"), "the neural network needs the Vector API with --cpu");
+        check(vector(false, "--no-llm"), "the neural network needs the Vector API without a usable GPU");
+        check(vector(true, "--no-llm", "-Djitnn.backend=cpu"), "the neural network needs the Vector API on its CPU backend");
         for (String[] bad : new String[][] {{"--unknown"}, {"--app"}, {"--port"}, {"--port", "--cpu"},
                 {"--app", "--no-llm"}, {"--port", "abc"}, {"--port", "65536"}, {"--port", "-1"}}) {
             try {
@@ -87,6 +90,10 @@ class LaunchTest {
                 // Rejected before attempting a download or starting the JVM.
             }
         }
+    }
+
+    static boolean vector(boolean gpu, String... args) {
+        return Launch.modules(Launch.parse(args).vmArgs(), () -> gpu).contains("jdk.incubator.vector");
     }
 
     static void reject(Path target, String url, String reason) throws Exception {
