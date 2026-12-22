@@ -24,6 +24,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The LLM, running in this JVM on the CPU. It turns chat into a {@link Scene}, with a grammar that
@@ -34,22 +35,32 @@ public class Narrator {
 
     private static final long QUIET_NANOS = TimeUnit.SECONDS.toNanos(14);
     private static final String GRAMMAR = """
-            root ::= "{\\"mood\\":\\"" mood "\\",\\"palette\\":\\"" palette "\\",\\"text\\":\\"" [A-Z0-9 !]{0,%d} "\\"}"
+            root ::= "{\\"text\\":\\"" [A-Z0-9 !]{0,%d} "\\",\\"mood\\":\\"" mood "\\",\\"palette\\":\\"" palette "\\"}"
             mood ::= %s
             palette ::= %s
             """.formatted(Scene.MAX_TEXT, oneOf(Scene.MOODS), oneOf(Scene.PALETTES));
     private static final String DIRECTOR = """
             You direct a swarm of glowing particles. Turn the request into JSON.
-            mood: calm (slow drift), storm (wild, fast), vortex (spin, galaxy, tornado), freeze (stop, still), scatter (explode, spread), pulse (heartbeat, beat), gravity (collapse, black hole, universe, stars forming).
-            palette: ember (red, fire), aurora (green), ice (blue, cold), neon (pink, purple), gold (yellow, sun).
-            text: only when asked to write, spell or say a word, that word in capitals; otherwise empty.""";
-    private static final List<ChatMessage> EXAMPLES = List.of(
-            UserMessage.from("spin like a galaxy"), AiMessage.from("{\"mood\":\"vortex\",\"palette\":\"neon\",\"text\":\"\"}"),
-            UserMessage.from("write hello in blue"), AiMessage.from("{\"mood\":\"calm\",\"palette\":\"ice\",\"text\":\"HELLO\"}"),
-            UserMessage.from("set everything on fire"), AiMessage.from("{\"mood\":\"storm\",\"palette\":\"ember\",\"text\":\"\"}"),
-            UserMessage.from("spell java with golden light"), AiMessage.from("{\"mood\":\"calm\",\"palette\":\"gold\",\"text\":\"JAVA\"}"),
-            UserMessage.from("collapse into a black hole"), AiMessage.from("{\"mood\":\"gravity\",\"palette\":\"ember\",\"text\":\"\"}"),
-            UserMessage.from("stop moving"), AiMessage.from("{\"mood\":\"freeze\",\"palette\":\"ice\",\"text\":\"\"}"));
+            text: the word to show, in capitals, when asked to write, spell or say one; otherwise empty.
+            mood: calm (slow, relax), storm (wild, fast), vortex (spin, galaxy, tornado), freeze (stop, still), scatter (explode, spread), pulse (heartbeat, beat), gravity (collapse, black hole, stars forming).
+            palette: ember (red, fire), aurora (green), ice (blue, cold), neon (pink, purple), gold (yellow, sun).""";
+    private static final List<ChatMessage> EXAMPLES = Stream.of(
+            new String[] {"spin like a galaxy", "", "vortex", "neon"},
+            new String[] {"write hello in blue", "HELLO", "calm", "ice"},
+            new String[] {"set everything on fire", "", "storm", "ember"},
+            new String[] {"spell java", "JAVA", "calm", "gold"},
+            new String[] {"collapse into a star", "", "gravity", "gold"},
+            new String[] {"write moon", "MOON", "calm", "ice"},
+            new String[] {"form planets with gravity", "", "gravity", "ember"},
+            new String[] {"stop moving", "", "freeze", "ice"},
+            new String[] {"blow up", "", "scatter", "ember"},
+            new String[] {"say robot in pink", "ROBOT", "calm", "neon"},
+            new String[] {"beat like a drum", "", "pulse", "ember"},
+            new String[] {"relax, slow down", "", "calm", "aurora"},
+            new String[] {"write tea in green", "TEA", "calm", "aurora"})
+            .flatMap(e -> Stream.of(UserMessage.from(e[0]),
+                    AiMessage.from("{\"text\":\"%s\",\"mood\":\"%s\",\"palette\":\"%s\"}".formatted(e[1], e[2], e[3]))))
+            .toList();
     private static final String COMMENTATOR = "You are the witty narrator of a shared canvas of glowing particles. "
             + "React to the event in one short, playful sentence. No hashtags, no quotes.";
 

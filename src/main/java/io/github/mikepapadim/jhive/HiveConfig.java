@@ -42,7 +42,7 @@ public interface HiveConfig {
         boolean enabled();
 
         /** A Hugging Face GGUF reference: owner/repo:quant. */
-        @WithDefault("LiquidAI/LFM2.5-350M-GGUF:Q8_0")
+        @WithDefault("LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M")
         String model();
     }
 }

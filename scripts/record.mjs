@@ -52,7 +52,7 @@ cdp.on('Page.screencastFrame', f => {
 });
 await cdp.send('Page.startScreencast', {format: 'jpeg', quality: 95, everyNthFrame: 2});
 
-await Promise.all([orbit(Grace, 400, 330, 90, 3600), orbit(Duke, 830, 400, 110, 3600, -1), orbit(Alan, 620, 200, 60, 3000)]);
+await Promise.all([orbit(Grace, 400, 330, 90, 2800), orbit(Duke, 830, 400, 110, 2800, -1), orbit(Alan, 620, 200, 60, 2400)]);
 await heart(600, 360, 150);
 await wait(2000);
 await Ada.locator('#classes button').nth(10).click();
@@ -61,9 +61,14 @@ await heart(560, 340, 120);
 await wait(2000);
 console.log('second heart recognised:', await Ada.locator('#classes button').nth(10).evaluate(b => b.classList.contains('best')));
 await say('spin like a pink galaxy');
+await wait(3600);
+await say('collapse into a black hole');
 await wait(4200);
+await Ada.locator('#xray-open').click();
+await wait(2600);
+await Ada.keyboard.press('Escape');
 await say('write JAVA in gold');
-await wait(4600);
+await wait(4200);
 await cdp.send('Page.stopScreencast');
 await browser.close();
 
@@ -76,6 +81,6 @@ frames.forEach(([t, data], i) => {
 writeFileSync(join(dir, 'list.txt'), list);
 const input = ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', join(dir, 'list.txt')];
 execFileSync('ffmpeg', [...input, '-vf', 'fps=30', '-c:v', 'libx264', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', 'docs/demo.mp4']);
-execFileSync('ffmpeg', [...input, '-vf', 'fps=10,scale=700:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle', 'docs/demo.gif']);
+execFileSync('ffmpeg', [...input, '-vf', 'fps=10,scale=680:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle', 'docs/demo.gif']);
 rmSync(dir, {recursive: true});
 console.log(`${frames.length} frames, ${(frames.at(-1)[0]-frames[0][0]).toFixed(1)} s`);

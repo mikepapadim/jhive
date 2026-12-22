@@ -1,32 +1,75 @@
-# jHive
+<h1 align="center">jHive</h1>
 
-**A multiplayer GPU playground in one JVM.** Everyone opens one URL and shares a glowing swarm of
-a million particles. Cursors pull the swarm, drawings train a neural network live, and a local LLM
-comments on it. No Python, no cloud API.
+<p align="center"><strong>A million particles, a neural network and an LLM, shared live by everyone in the room.<br>One JVM. All Java. No Python, no cloud API.</strong></p>
 
-> **Status: early development.** The compatibility spike is in place; the playground itself is being built.
+<p align="center"><img src="docs/demo.gif" width="860" alt="Four players share a swarm of glowing particles. Ada draws a heart, the network mistakes it for a digit, she teaches it, and it recognises her next heart. Chat turns the swarm into a galaxy and a black hole, X-ray shows the Java kernel beside its CUDA code, and the swarm spells JAVA."></p>
 
-| Technology | Role |
-|---|---|
-| [TornadoVM](https://github.com/beehive-lab/TornadoVM) | Particle physics and rendering on the GPU, as Java `KernelContext` kernels |
-| [jitNN](https://github.com/beestream-ai/jitNN) | A small CNN, trained live on the room's doodles |
-| [jinfer](https://github.com/qxoticai/qxotic) | An LLM running inside the same JVM, on the CPU |
-| [Quarkus](https://quarkus.io) | WebSockets, HTTP, health and metrics |
-| [Project Leyden](https://openjdk.org/projects/leyden/) | An ahead-of-time cache for faster start-up |
+<p align="center"><sub>Recorded from the running app by <a href="scripts/record.mjs">scripts/record.mjs</a>, with four browsers on one RTX 3070. <a href="docs/demo.mp4">Sharper video</a></sub></p>
 
-## Build
+## Try it
 
-Needs JDK 25, Maven, an NVIDIA GPU and the CUDA toolkit.
+You need [JBang](https://www.jbang.dev), a JDK 25 and, for the full swarm, an NVIDIA GPU with the CUDA toolkit.
 
 ```bash
-mvn package -DskipTests
-java --enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector -jar target/quarkus-app/quarkus-run.jar
+jbang jhive@mikepapadim/jhive
 ```
+
+Open <http://localhost:8080> and send your machine's address to a colleague on the same network. The first start downloads the app (30 MB), a language model (about 730 MB) and MNIST. Add `--no-llm` to skip the model, or `--cpu` to run a smaller swarm without a GPU.
+
+- **Pull or push** the swarm with your cursor, together with everyone else.
+- **Draw** a digit. The swarm takes its shape and the network guesses what it is.
+- **Teach** it a heart, star, bolt or smile. It starts out knowing none of them, and trains while you watch.
+- **Tell** the swarm what to do: "spin like a pink galaxy", "write JAVA in gold".
+- **Press X** to see the Java method the GPU is running, beside the CUDA code TornadoVM generated from it.
+
+## What runs where
+
+<p align="center"><img src="docs/architecture.svg" width="860" alt="Browsers talk to one JVM over WebSockets. Inside it, Quarkus feeds the swarm on TornadoVM and the learner on jitNN, which share the GPU, and the narrator on jinfer, which uses the CPU."></p>
+
+| Technology | What it does here | Code |
+|---|---|---|
+| [TornadoVM](https://github.com/beehive-lab/TornadoVM) | Physics and rendering of 1,048,576 particles, 4 steps per frame, as `KernelContext` kernels | [SwarmKernels](src/main/java/io/github/mikepapadim/jhive/gpu/SwarmKernels.java) |
+| CUDA Tile and MathDx | Gravity between all particles: cuFFTDx inside Java `TileContext` kernels, or cuFFT without them | [Gravity](src/main/java/io/github/mikepapadim/jhive/gpu/Gravity.java) |
+| [jitNN](https://github.com/beestream-ai/jitNN) | A CNN that learns the room's doodles on the same GPU, between frames | [Brain](src/main/java/io/github/mikepapadim/jhive/learn/Brain.java), [Learner](src/main/java/io/github/mikepapadim/jhive/learn/Learner.java) |
+| [jinfer](https://github.com/qxoticai/qxotic) | An LLM in the same process, on the CPU. A grammar limits its answers to valid scenes | [Narrator](src/main/java/io/github/mikepapadim/jhive/llm/Narrator.java) |
+| [Quarkus](https://quarkus.io) | WebSockets on virtual threads, health and metrics | [HiveSocket](src/main/java/io/github/mikepapadim/jhive/room/HiveSocket.java) |
+| [Project Leyden](https://openjdk.org/projects/leyden/) | An ahead-of-time cache that JBang records on your first run | [Launch](scripts/Launch.java) |
+| JDK Flight Recorder | Live garbage-collection pauses and virtual-thread counts on the page | [JvmPulse](src/main/java/io/github/mikepapadim/jhive/web/JvmPulse.java) |
+
+The server sends every browser the same 480x270 density field 30 times a second, so bandwidth does not grow with the number of particles. WebGL adds the colour, trails and glow.
+
+## Start-up with Leyden
+
+<p align="center"><img src="docs/race.gif" width="720" alt="Time from JVM launch to first HTTP response: 782 ms on a plain JVM, 416 ms with the AOT cache"></p>
+
+Median time from launch to the first HTTP response is **782 ms** on a plain JVM and **416 ms** with the AOT cache, over 7 runs each. The first frame comes later, once the kernels are ready. Another process was keeping this GPU busy during the runs, so treat those first-frame times as pessimistic. Raw data: [docs/startup.json](docs/startup.json), from [scripts/bench-startup.sh](scripts/bench-startup.sh).
+
+## Build it yourself
+
+```bash
+mvn package        # includes the CPU tests
+java --enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector -XX:+UseCompactObjectHeaders -jar target/quarkus-app/quarkus-run.jar
+```
+
+With Docker and the NVIDIA container toolkit:
+
+```bash
+docker build -t jhive . && docker run --rm --gpus all -p 8080:8080 jhive
+```
+
+**CUDA Tile gravity** needs CUDA 13.5 and NVIDIA's MathDx Tile. [scripts/install-mathdx.sh](scripts/install-mathdx.sh) puts both under `~/.jhive` and leaves your system's CUDA alone. The page says which solver is running.
+
+**Settings** go on the command line, such as `-Djhive.particles=262144` on a small GPU. [HiveConfig](src/main/java/io/github/mikepapadim/jhive/HiveConfig.java) lists them all.
+
+## Good to know
+
+- The LLM is small. Its scenes are always valid, but it often misreads an unusual request.
+- There are no accounts and no moderation. Run it on a network you trust.
+- Only Linux with an NVIDIA GPU has been tested so far.
+- "Model does not exist, or is gated" usually means an expired Hugging Face token. Start with `HF_TOKEN_PATH=/dev/null`.
 
 ## Credits
 
-[Michalis Papadimitriou (@mikepapadim)](https://github.com/mikepapadim), Astra 6.3 and Claude Opus 5.6 built jHive together.
-
-## License
+[Michalis Papadimitriou](https://github.com/mikepapadim), Astra 6.3 and Claude Opus 5.6 built jHive together. [AGENTS.md](AGENTS.md) describes how.
 
 [Apache License 2.0](LICENSE)

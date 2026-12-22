@@ -223,6 +223,7 @@ public class Hive {
                 swarm.attract(cx + dx, 0.5f + dy, 0.09f, 0);
                 swarm.attract(cx - dx, 0.5f - dy, 0.09f, 0);
                 flow = 0.16f;
+                gravity = 0;
             }
             case "freeze" -> {
                 flow = 0;
@@ -230,9 +231,11 @@ public class Hive {
                 drag = 0.80f;
             }
             case "gravity" -> {
-                gravity = 0.75f;
-                drag = 0.992f;
-                flow = 0.03f;
+                // Some spin, so that the swarm falls into orbits instead of onto one point.
+                swarm.attract(cx, 0.5f, 0, 0.07f);
+                gravity = 0.40f;
+                drag = 0.994f;
+                flow = 0.10f;
             }
             case "scatter" -> swarm.attract(cx, 0.5f, -0.35f, 0);
             case "pulse" -> swarm.attract(cx, 0.5f, 0.5f * (float) Math.sin(time * 6.0), 0.05f);
