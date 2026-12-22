@@ -19,8 +19,11 @@ public record Shape(List<float[]> lines) {
 
     /** Joins the points of each stroke (x, y, x, y, ...); a single point becomes a dot. */
     public static Shape ofStrokes(List<float[]> strokes) {
-        int points = strokes.stream().mapToInt(s -> s.length / 2).sum();
-        int every = Math.max(1, Math.ceilDiv(points, Swarm.MAX_SEGMENTS - strokes.size()));
+        // Full detail when it fits, otherwise the smallest stride that does.
+        int every = 1;
+        while (segments(strokes, every) > Math.max(Swarm.MAX_SEGMENTS, strokes.size())) {
+            every++;
+        }
         var lines = new ArrayList<float[]>();
         for (float[] s : strokes) {
             int n = s.length / 2;
@@ -33,6 +36,11 @@ public record Shape(List<float[]> lines) {
             }
         }
         return new Shape(lines);
+    }
+
+    /** Segments needed when joining every {@code every}-th point; a dot needs one too. */
+    private static int segments(List<float[]> strokes, int every) {
+        return strokes.stream().filter(s -> s.length > 0).mapToInt(s -> Math.max(1, Math.ceilDiv(s.length / 2 - 1, every))).sum();
     }
 
     /** Scales and centres the shape inside a box of the given size around the middle of the world. */

@@ -27,6 +27,25 @@ class ShapeTest {
     }
 
     @Test
+    void drawingsThatFitKeepEveryPoint() {
+        float[] zigzag = new float[2 * (Swarm.MAX_SEGMENTS + 1)];
+        for (int i = 0; i <= Swarm.MAX_SEGMENTS; i++) {
+            zigzag[2 * i] = i;
+            zigzag[2 * i + 1] = i % 2;
+        }
+        var shape = Shape.ofStrokes(List.of(zigzag));
+        assertEquals(Swarm.MAX_SEGMENTS, shape.size());
+        assertTrue(shape.lines().stream().allMatch(l -> l[1] != l[3]));
+    }
+
+    @Test
+    void asManyDotsAsThereAreSegments() {
+        for (int dots : new int[] {511, 512, 513}) {
+            assertEquals(Math.min(dots, Swarm.MAX_SEGMENTS), Shape.ofStrokes(java.util.Collections.nCopies(dots, new float[] {0.4f, 0.5f})).size());
+        }
+    }
+
+    @Test
     void fitCentresAndKeepsProportions() {
         var line = Shape.ofStrokes(List.of(new float[] {0, 0, 2, 1})).fit(0.5f, 0.5f).lines().getFirst();
         assertEquals(0.5f, line[2] - line[0], 1e-5);
