@@ -21,7 +21,7 @@ class CpuSwarmTest {
             assertTrue(swarm.device().contains("CPU"));
             assertEquals(GRANULARITY, swarm.count());
 
-            swarm.physics(1 / 30f, 0, 1, 0);
+            swarm.physics(1 / 30f, 0, 1, 0, 0);
             var first = swarm.step();
             assertArrayEquals(first, swarm.step());
         }
@@ -34,7 +34,7 @@ class CpuSwarmTest {
             swarm.particles.init(0);
             setParticle(swarm, swarm.count() - 2, Swarm.ASPECT, 1, 0, 0);
             setParticle(swarm, swarm.count() - 1, Swarm.ASPECT, 1, 2, 0);
-            swarm.physics(0, 0, 1, 0);
+            swarm.physics(0, 0, 1, 0, 0);
 
             byte[] frame = swarm.step();
 
@@ -52,7 +52,7 @@ class CpuSwarmTest {
         try (var swarm = new CpuSwarm(1)) {
             swarm.particles.init(0);
             setParticle(swarm, 0, 0, 0.5f, -0.5f, 0);
-            swarm.physics(1, 0, 1, 0);
+            swarm.physics(1, 0, 1, 0, 0);
 
             var first = swarm.step();
             var second = swarm.step();
@@ -72,7 +72,7 @@ class CpuSwarmTest {
     void dragRetainsTheRequestedFractionOfVelocityOverTheWholeFrame() {
         try (var swarm = new CpuSwarm(1)) {
             setParticle(swarm, 0, 0.5f, 0.5f, 0.75f, -0.5f);
-            swarm.physics(0.1f, 0, 0.8f, 0);
+            swarm.physics(0.1f, 0, 0.8f, 0, 0);
 
             swarm.step();
 
@@ -86,7 +86,7 @@ class CpuSwarmTest {
         try (var swarm = new CpuSwarm(1)) {
             swarm.particles.init(0);
             setParticle(swarm, 0, 0.25f, 0.5f, 0, 0);
-            swarm.physics(0.1f, 0, 1, 0);
+            swarm.physics(0.1f, 0, 1, 0, 0);
             var still = swarm.step();
             for (int i = 0; i < Swarm.MAX_ATTRACTORS; i++) {
                 swarm.attract(0, 0, 0, 0);
@@ -111,7 +111,7 @@ class CpuSwarmTest {
     void formingADotPullsMostParticlesAndAnEmptyShapeReleasesThem() {
         try (var swarm = new CpuSwarm(1)) {
             swarm.particles.init(0);
-            swarm.physics(0.1f, 0, 1, 0);
+            swarm.physics(0.1f, 0, 1, 0, 0);
             var still = swarm.step();
 
             swarm.form(Shape.ofStrokes(List.of(new float[] {0.75f, 0.5f})), 42);
