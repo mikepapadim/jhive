@@ -117,7 +117,8 @@ public class HiveSocket {
             return;
         }
         player.doodle = strokes;
-        hive.form(Shape.ofStrokes(strokes).fit(Swarm.ASPECT * 0.5f, 0.62f));
+        float width = Swarm.ASPECT * 0.5f, height = 0.62f;
+        hive.form(Shape.ofStrokes(strokes).fit(width, height), Shape.constellation(strokes).fit(width, height));
         learner.guess(strokes, thought -> broadcast.send(Map.of("t", "guess", "player", player.id, "name", player.name,
                 "probabilities", thought.probabilities(), "maps", thought.maps())));
     }

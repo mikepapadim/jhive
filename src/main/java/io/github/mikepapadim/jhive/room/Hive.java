@@ -34,6 +34,7 @@ public class Hive {
 
     private static final float PULL = 42f;
     private static final long SHAPE_NANOS = Duration.ofSeconds(9).toNanos();
+    private static final long TURN_NANOS = Duration.ofSeconds(5).toNanos();
     private static final long SCENE_NANOS = Duration.ofSeconds(25).toNanos();
 
     private final HiveConfig config;
@@ -44,8 +45,7 @@ public class Hive {
     private final Timer stepTimer;
     private final Map<String, Player> players = new ConcurrentHashMap<>();
     private volatile boolean running;
-    private volatile Shape shape = Shape.NONE;
-    private volatile long shapeUntil;
+    private volatile Held held = new Held(Shape.NONE, 0, Shape.NONE, 0);
     private volatile Scene scene = Scene.DEFAULT;
     private volatile long sceneUntil = Long.MAX_VALUE;
     private volatile Map<String, Object> engine = Map.of("t", "engine", "state", "compiling");
@@ -124,9 +124,15 @@ public class Hive {
     }
 
     /** Makes the swarm settle on a shape for a few seconds. */
-    public void form(Shape next) {
-        shape = next;
-        shapeUntil = System.nanoTime() + SHAPE_NANOS;
+    public void form(Shape shape) {
+        long until = System.nanoTime() + SHAPE_NANOS;
+        held = new Held(shape, until, Shape.NONE, until);
+    }
+
+    /** The same, but settles on another shape first. */
+    public void form(Shape first, Shape then) {
+        long turn = System.nanoTime() + TURN_NANOS;
+        held = new Held(first, turn, then, turn + SHAPE_NANOS);
     }
 
     public void play(Scene next) {
@@ -232,7 +238,8 @@ public class Hive {
             scene = new Scene("calm", scene.palette(), "");
             broadcast.send(Map.of("t", "scene", "scene", scene));
         }
-        boolean shaped = shape.size() > 0 && now < shapeUntil;
+        Shape shape = held.at(now);
+        boolean shaped = shape.size() > 0;
         float cx = Swarm.ASPECT / 2;
         swarm.clearAttractors();
         float flow = 0.10f;
@@ -282,7 +289,15 @@ public class Hive {
             }
         }
         swarm.physics(dt, time, drag, flow, gravity);
-        swarm.form(shaped ? shape : Shape.NONE, PULL);
+        swarm.form(shape, PULL);
+    }
+
+    /** What the swarm settles on: one shape until {@code turn}, then another until {@code end}. */
+    private record Held(Shape first, long turn, Shape then, long end) {
+
+        Shape at(long now) {
+            return now < turn ? first : now < end ? then : Shape.NONE;
+        }
     }
 
     private static byte[] compress(Deflater deflater, byte[] frame) {
