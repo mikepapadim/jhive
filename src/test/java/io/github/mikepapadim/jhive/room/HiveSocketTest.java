@@ -6,11 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.mikepapadim.jhive.gpu.Swarm;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.websockets.next.WebSocketConnection;
+import io.smallrye.mutiny.Uni;
+import jakarta.inject.Inject;
 import java.io.ByteArrayInputStream;
+import java.lang.reflect.Proxy;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -24,6 +29,10 @@ class HiveSocketTest {
 
     @TestHTTPResource("/hive")
     URI endpoint;
+    @Inject
+    HiveSocket sockets;
+    @Inject
+    Hive hive;
 
     private static final class Browser implements WebSocket.Listener {
         final BlockingQueue<String> texts = new LinkedBlockingQueue<>();
@@ -89,6 +98,29 @@ class HiveSocketTest {
         ada.await(m -> m.contains("\"busy\""));
         a.abort();
         d.abort();
+    }
+
+    @Test
+    void aChangeWhileABrowserJoinsReachesIt() {
+        hive.play(new Scene("calm", "ice", ""));
+        var scenes = new ArrayList<String>();
+        var connection = (WebSocketConnection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {WebSocketConnection.class}, (proxy, method, args) -> switch (method.getName()) {
+            case "id" -> "joining";
+            case "sendText" -> {
+                if (args[0].toString().contains("\"t\":\"scene\"")) {
+                    scenes.add(args[0].toString());
+                    if (scenes.size() == 1) {
+                        hive.play(new Scene("storm", "ember", ""));
+                    }
+                }
+                yield Uni.createFrom().voidItem();
+            }
+            case "sendBinary" -> Uni.createFrom().voidItem();
+            default -> throw new UnsupportedOperationException(method.getName());
+        });
+        sockets.open(connection);
+        sockets.close(connection);
+        assertTrue(scenes.getLast().contains("storm"), scenes.toString());
     }
 
     @Test
