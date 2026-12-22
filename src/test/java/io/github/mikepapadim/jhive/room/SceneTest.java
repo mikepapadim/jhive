@@ -28,9 +28,9 @@ class SceneTest {
     }
 
     @Test
-    void stripsWhitespaceBeforeLimitingTheWordToTenCharacters() {
-        assertEquals("JAVA ROCKS", new Scene("storm", "ember", "  JAVA ROCKS!  ").text());
-        assertEquals("1234567890", new Scene("calm", "neon", "1234567890").text());
+    void stripsWhitespaceBeforeLimitingTheWordToTwelveCharacters() {
+        assertEquals("JAVA ROCKS N", new Scene("storm", "ember", "  JAVA ROCKS NOW!  ").text());
+        assertEquals("123456789012", new Scene("calm", "neon", "123456789012").text());
         assertEquals("AI", new Scene("freeze", "ice", "\u2003AI\n").text());
     }
 }
