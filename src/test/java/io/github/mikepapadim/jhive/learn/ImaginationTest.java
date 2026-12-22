@@ -22,8 +22,8 @@ class ImaginationTest {
             labels[i] = i % 2;
             System.arraycopy(shapes.get(labels[i]), 0, images, i * Doodle.PIXELS, Doodle.PIXELS);
         }
-        for (int step = 0; step < 150; step++) {
-            imagination.train(images, labels, 1 - step / 150f, random);
+        for (int step = 0; step < 300; step++) {
+            imagination.train(images, labels, 1 - step / 300f, random);
         }
 
         for (int label = 0; label < 2; label++) {
