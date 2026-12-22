@@ -7,12 +7,12 @@ RUN mvn -q -B dependency:go-offline || true
 COPY src src
 RUN mvn -q -B package -DskipTests
 
-# TornadoVM compiles its kernels with NVRTC, which is part of the CUDA toolkit.
+# TornadoVM compiles its kernels with NVRTC, and gravity runs on cuFFT. Both are part of the CUDA toolkit.
 FROM nvidia/cuda:13.0.1-base-ubuntu24.04 AS cuda
-RUN apt-get update && apt-get install -y --no-install-recommends cuda-nvrtc-dev-13-0
+RUN apt-get update && apt-get install -y --no-install-recommends cuda-nvrtc-dev-13-0 libcufft-13-0
 
 FROM eclipse-temurin:25-jdk-noble
-COPY --from=cuda /usr/local/cuda/targets/x86_64-linux/lib/libnvrtc*.so* /usr/local/cuda/lib64/
+COPY --from=cuda /usr/local/cuda/targets/x86_64-linux/lib/libnvrtc*.so* /usr/local/cuda/targets/x86_64-linux/lib/libcufft.so* /usr/local/cuda/lib64/
 ENV LD_LIBRARY_PATH=/usr/local/cuda/lib64 CUDA_PATH=/usr/local/cuda NVIDIA_DRIVER_CAPABILITIES=compute,utility
 # The volumes take their owner from these directories.
 RUN useradd -m jhive && install -d -o jhive -g jhive /home/jhive/.jhive /home/jhive/.cache /home/jhive/app
