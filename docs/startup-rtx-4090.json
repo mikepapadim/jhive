@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-22",
+  "jdk": "OpenJDK Runtime Environment (build 25.0.2+10-69)",
+  "cpu": "13th Gen Intel(R) Core(TM) i9-13900K",
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "gpuUtilisationBefore": "5 %",
+  "httpReadyMs": {
+    "plain": {"median": 663.5, "runs": [661,644,690,686,653,666,668,651,686,655]},
+    "aot": {"median": 352, "runs": [348,341,349,366,364,362,388,355,348,348]}
+  },
+  "firstFrameMs": {
+    "plain": {"median": 966, "runs": [981,957,969,966,949,931,966,937,992,972]},
+    "aot": {"median": 637.5, "runs": [635,640,628,665,631,664,676,685,632,628]}
+  }
+}
