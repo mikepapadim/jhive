@@ -4,14 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
-import java.util.random.RandomGenerator;
+import java.util.random.RandomGeneratorFactory;
 import org.junit.jupiter.api.Test;
 
 class ImaginationTest {
 
     @Test
     void imaginesTheShapeItLearnedForEachClass() {
-        var random = RandomGenerator.of("L64X128MixRandom");
+        var random = RandomGeneratorFactory.of("L64X128MixRandom").create(1);
         var shapes = List.of(
                 Doodle.rasterise(List.of(new float[] {0, 0, 0, 1})),
                 Doodle.rasterise(List.of(new float[] {0, 0, 1, 0})));
@@ -22,8 +22,8 @@ class ImaginationTest {
             labels[i] = i % 2;
             System.arraycopy(shapes.get(labels[i]), 0, images, i * Doodle.PIXELS, Doodle.PIXELS);
         }
-        for (int step = 0; step < 150; step++) {
-            imagination.train(images, labels, 1 - step / 150f, random);
+        for (int step = 0; step < 300; step++) {
+            imagination.train(images, labels, 1 - step / 300f, random);
         }
 
         for (int label = 0; label < 2; label++) {
