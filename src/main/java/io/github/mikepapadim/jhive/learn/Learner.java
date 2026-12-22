@@ -5,6 +5,8 @@ import ai.beestream.jitnn.data.Mnist;
 import io.github.mikepapadim.jhive.GpuTurn;
 import io.github.mikepapadim.jhive.HiveConfig;
 import io.github.mikepapadim.jhive.room.Broadcast;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import io.quarkus.logging.Log;
 import jakarta.inject.Singleton;
 import java.io.IOException;
@@ -53,6 +55,7 @@ public class Learner {
     private final HiveConfig config;
     private final GpuTurn gpu;
     private final Broadcast broadcast;
+    private final Timer trainTimer;
     private final BlockingQueue<Job> jobs = new LinkedBlockingQueue<>(256);
     private final RandomGenerator random = RandomGenerator.of("L64X128MixRandom");
     private final List<Deque<List<float[]>>> lessons = new ArrayList<>();
@@ -67,10 +70,11 @@ public class Learner {
     private int pending;
     private float accuracy = -1;
 
-    Learner(HiveConfig config, GpuTurn gpu, Broadcast broadcast) {
+    Learner(HiveConfig config, GpuTurn gpu, Broadcast broadcast, MeterRegistry metrics) {
         this.config = config;
         this.gpu = gpu;
         this.broadcast = broadcast;
+        trainTimer = Timer.builder("jhive.learn.step").description("Train on one batch, including the wait for the GPU").register(metrics);
         CLASSES.forEach(c -> lessons.add(new ArrayDeque<>()));
     }
 
@@ -150,7 +154,7 @@ public class Learner {
         float[] images = new float[Brain.BATCH * Doodle.PIXELS];
         int[] labels = new int[Brain.BATCH];
         fillBatch(images, labels);
-        float loss = gpu.take(() -> brain.train(images, labels));
+        float loss = trainTimer.record(() -> gpu.take(() -> brain.train(images, labels)));
         steps++;
         pending--;
         if (testImages != null && (steps % 100 == 0 || pending == 0)) {
