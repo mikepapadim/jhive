@@ -1,0 +1,27 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      # Runners have no GPU: the tests cover the CPU engine, which shares its maths with the kernels.
+      - run: mvn -B package
+      - name: Start from a Leyden AOT cache
+        working-directory: target/quarkus-app
+        run: |
+          flags="--enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector -Djhive.llm.enabled=false -Djhive.learn.enabled=false"
+          up() { timeout 60 sh -c 'until curl -sf localhost:8080/q/health/ready; do sleep 0.2; done'; }
+          java $flags -XX:AOTCacheOutput=jhive.aot -jar quarkus-run.jar & up; kill $!; wait $! || true
+          java $flags -XX:AOTCache=jhive.aot -XX:AOTMode=on -jar quarkus-run.jar & up; kill $!

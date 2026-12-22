@@ -1,0 +1,10 @@
+{
+  "catalogs": {},
+  "aliases": {
+    "jhive": {
+      "script-ref": "scripts/Launch.java",
+      "description": "A multiplayer GPU playground in one JVM",
+      "java": "25+"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-22",
+  "jdk": "OpenJDK Runtime Environment (build 25.0.2+10-69)",
+  "cpu": "Intel(R) Core(TM) i9-14900",
+  "gpu": "NVIDIA GeForce RTX 3070",
+  "gpuUtilisationBefore": "98 %",
+  "httpReadyMs": {
+    "plain": {"median": 866.5, "runs": [801,827,1124,903,877,856]},
+    "aot": {"median": 490, "runs": [745,417,572,491,461,489]}
+  },
+  "firstFrameMs": {
+    "plain": {"median": 3356.5, "runs": [3286,3335,3581,3378,3471,3197]},
+    "aot": {"median": 3123, "runs": [3420,2983,3204,3198,3048,2532]}
+  }
+}

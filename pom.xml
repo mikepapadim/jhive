@@ -3,7 +3,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.github.mikepapadim</groupId>
   <artifactId>jhive</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.0</version>
   <name>jHive</name>
   <description>A multiplayer GPU playground in one JVM</description>
   <properties>
@@ -14,7 +14,8 @@
     <jinfer.version>0.4.1</jinfer.version>
     <langchain4j.version>1.24.0</langchain4j.version>
     <surefire.version>3.5.4</surefire.version>
-    <skipITs>true</skipITs>
+    <!-- mvn test -Dgroups=gpu -DexcludedGroups= runs the tests that need CUDA -->
+    <excludedGroups>gpu</excludedGroups>
   </properties>
   <dependencyManagement>
     <dependencies>
@@ -60,7 +61,7 @@
       <plugin><artifactId>maven-compiler-plugin</artifactId><version>3.14.1</version><configuration><parameters>true</parameters></configuration></plugin>
       <plugin>
         <artifactId>maven-surefire-plugin</artifactId><version>${surefire.version}</version>
-        <configuration><argLine>--enable-native-access=ALL-UNNAMED</argLine><systemPropertyVariables><java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager></systemPropertyVariables></configuration>
+        <configuration><argLine>--enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector -Djitnn.backend=cpu</argLine><excludedGroups>${excludedGroups}</excludedGroups><systemPropertyVariables><java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager></systemPropertyVariables></configuration>
       </plugin>
     </plugins>
   </build>

@@ -18,6 +18,7 @@ import jakarta.enterprise.event.Observes;
 import jakarta.inject.Singleton;
 import java.io.ByteArrayOutputStream;
 import java.lang.management.ManagementFactory;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -59,9 +60,12 @@ public class Hive {
     }
 
     void start(@Observes StartupEvent event) {
+        // TornadoVM caches compiled kernels under its home, which would otherwise be a shared SDK folder.
+        if (System.getProperty("tornado.home") == null) {
+            System.setProperty("tornado.home", Path.of(System.getProperty("user.home"), ".jhive", "tornado").toString());
+        }
         running = true;
         thread = Thread.ofPlatform().name("jhive-swarm").daemon().start(this::run);
-        learner.start();
         narrator.start();
     }
 
@@ -144,6 +148,8 @@ public class Hive {
         Log.infof("Swarm live: %,d particles on %s, %d ms after JVM start", swarm.count(), swarm.device(), uptime);
         engine = Map.of("t", "engine", "state", "live", "device", swarm.device(), "gpu", swarm.gpu(), "particles", swarm.count(), "firstFrameMs", uptime);
         broadcast.send(engine);
+        // Only now, so that compiling the network does not delay the first frame.
+        learner.start();
         return swarm;
     }
 

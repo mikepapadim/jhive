@@ -1,6 +1,6 @@
 package io.github.mikepapadim.jhive.gpu;
 
-import java.util.random.RandomGenerator;
+import java.util.random.RandomGeneratorFactory;
 import uk.ac.manchester.tornado.api.types.arrays.FloatArray;
 
 /** A particle system that renders itself into a small two-plane frame. Not thread-safe. */
@@ -15,6 +15,8 @@ public abstract sealed class Swarm implements AutoCloseable permits GpuSwarm, Cp
     /** The particle count is a multiple of this, so that it divides evenly into GPU work-groups. */
     public static final int GRANULARITY = 1024;
 
+    private static final long SEED = 25;
+
     protected final int count;
     protected final FloatArray particles;
     protected final FloatArray segments = new FloatArray(MAX_SEGMENTS * SwarmKernels.SEGMENT_STRIDE);
@@ -25,7 +27,7 @@ public abstract sealed class Swarm implements AutoCloseable permits GpuSwarm, Cp
     protected Swarm(int requested) {
         count = Math.max(1, Math.ceilDiv(requested, GRANULARITY)) * GRANULARITY;
         particles = new FloatArray(count * 4);
-        var random = RandomGenerator.of("L64X128MixRandom");
+        var random = RandomGeneratorFactory.of("L64X128MixRandom").create(SEED);
         for (int i = 0; i < count; i++) {
             particles.set(i * 4, random.nextFloat() * ASPECT);
             particles.set(i * 4 + 1, random.nextFloat());
