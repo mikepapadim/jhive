@@ -30,6 +30,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.random.RandomGenerator;
 import java.util.stream.IntStream;
@@ -64,7 +65,11 @@ public class Learner {
     private record Guess(List<float[]> strokes, Consumer<Brain.Thought> answer) implements Job {
     }
 
-    private record Lesson(List<float[]> strokes, int label) implements Job {
+    private record Lesson(List<float[]> strokes, int label, BiConsumer<Brain.Thought, Brain.Thought> answer) implements Job {
+    }
+
+    /** A lesson's drawing, to be shown to the network again at {@code step}, after its practice. */
+    private record Retry(int step, float[] image, Brain.Thought before, BiConsumer<Brain.Thought, Brain.Thought> answer) {
     }
 
     private record Start(Consumer<Sample> answer) implements Job {
@@ -80,6 +85,7 @@ public class Learner {
     private final BlockingQueue<Job> jobs = new LinkedBlockingQueue<>(256);
     private final RandomGenerator random = RandomGenerator.of("L64X128MixRandom");
     private final List<Deque<List<float[]>>> lessons = new ArrayList<>();
+    private final Deque<Retry> retries = new ArrayDeque<>();
     private volatile boolean running;
     private volatile Map<String, Object> status = Map.of("t", "brain", "state", "off");
     private Thread thread;
@@ -139,8 +145,8 @@ public class Learner {
         return running && jobs.offer(new Guess(strokes, answer));
     }
 
-    public boolean teach(List<float[]> strokes, int label) {
-        return running && jobs.offer(new Lesson(strokes, label));
+    public boolean teach(List<float[]> strokes, int label, BiConsumer<Brain.Thought, Brain.Thought> answer) {
+        return running && jobs.offer(new Lesson(strokes, label, answer));
     }
 
     /** Imagines a picture of a class it knows; the frames arrive on the learner's thread. False when it cannot. */
@@ -177,6 +183,8 @@ public class Learner {
                 switch (job) {
                     case Guess g -> g.answer().accept(gpu.take(() -> brain.think(Doodle.rasterise(g.strokes()))));
                     case Lesson l -> {
+                        float[] image = Doodle.rasterise(l.strokes());
+                        retries.add(new Retry(steps + STEPS_PER_LESSON, image, gpu.take(() -> brain.think(image)), l.answer()));
                         var kept = lessons.get(l.label());
                         kept.addLast(l.strokes());
                         if (kept.size() > LESSONS_KEPT) {
@@ -234,6 +242,10 @@ public class Learner {
         }
         if (steps % 4 == 0 || pending == 0) {
             report();
+        }
+        while (!retries.isEmpty() && steps >= retries.peek().step()) {
+            Retry r = retries.poll();
+            r.answer().accept(r.before(), gpu.take(() -> brain.think(r.image())));
         }
     }
 

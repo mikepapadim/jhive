@@ -134,7 +134,8 @@ public class HiveSocket {
 
     private void teach(Player player, int label) {
         var doodle = player.doodle;
-        if (label < 0 || label >= Learner.CLASSES.size() || doodle.isEmpty() || !learner.teach(doodle, label)) {
+        if (label < 0 || label >= Learner.CLASSES.size() || doodle.isEmpty() || !learner.teach(doodle, label, (before, after) -> broadcast.send(Map.of("t", "again", "player", player.id,
+                "label", label, "before", before.probabilities(), "probabilities", after.probabilities(), "maps", after.maps())))) {
             return;
         }
         player.doodle = List.of();
