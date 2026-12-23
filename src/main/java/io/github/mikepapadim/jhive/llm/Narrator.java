@@ -126,7 +126,7 @@ public class Narrator {
         });
     }
 
-    /** Streams a remark about {@code event} to the room, unless it spoke a moment ago. Leave names out: the model guesses a gender from them. */
+    /** Streams a remark about {@code event} to the room, unless it spoke a moment ago. The last message carries its length, so who joined midway can tell. Leave names out: the model guesses a gender from them. */
     public void comment(String event) {
         submit(() -> {
             if (System.nanoTime() - lastSpoke < QUIET_NANOS) {
@@ -137,14 +137,17 @@ public class Narrator {
             var request = ChatRequest.builder().messages(SystemMessage.from(COMMENTATOR), UserMessage.from("Event: " + event))
                     .parameters(JinferChatRequestParameters.builder().temperature(0.7).maxOutputTokens(48).build()).build();
             model.streaming().chat(request, new StreamingChatResponseHandler() {
+                private int chars;
+
                 @Override
                 public void onPartialResponse(String text) {
+                    chars += text.length();
                     broadcast.send(Map.of("t", "say", "id", id, "text", text));
                 }
 
                 @Override
                 public void onCompleteResponse(ChatResponse response) {
-                    broadcast.send(Map.of("t", "say", "id", id, "text", "", "done", true));
+                    broadcast.send(Map.of("t", "say", "id", id, "text", "", "done", true, "chars", chars));
                     done.complete(null);
                 }
 
