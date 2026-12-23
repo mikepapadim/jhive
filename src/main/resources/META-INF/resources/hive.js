@@ -90,8 +90,7 @@ const on = {
       b.textContent = state.classes[top]; b.className = top === m.label ? 'right' : '';
       line.append(`${when}: `, b, ` (${top === m.label ? '' : `${state.classes[m.label]} `}${percent(p[m.label])})`); return line;
     };
-    // The panel has room for one of the two.
-    if (!$('write').disabled) $('written').hidden = true;
+    $('written').hidden = true; // The panel has room for one of the two; the next sample brings it back.
     $('again').replaceChildren('The same drawing', row('Before', m.before), row('Now', m.probabilities)); $('again').hidden = false;
   },
   // What the tiny GPT writes after some training steps, with the word that the swarm spells.
