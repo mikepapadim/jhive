@@ -308,6 +308,10 @@ async function tour() {
     }
     state.stroke = null; send({t: 'doodle', strokes: state.strokes}); state.done = true;
     await sleep(5000); say('Then its corners become stars'); await sleep(4000);
+    if (state.imagines.includes(3)) {
+      say('Ask for a 3: the network imagines one');
+      send({t: 'imagine', label: 3}); await sleep(8000);
+    }
     if (state.llm) {
       say('Type a wish: the LLM moves the dots');
       await ask('write JAVA in gold'); await sleep(6000);
