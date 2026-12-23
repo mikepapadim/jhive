@@ -36,7 +36,9 @@ jbang jhive@mikepapadim/jhive
 
 Open <http://localhost:8080> and send your machine's address to a colleague on the same network. JBang asks once whether you trust this repository. The first start downloads the app (30 MB), a language model (about 730 MB) and MNIST. Add `--no-llm` to skip the model, or `--cpu` to run a smaller swarm without a GPU.
 
-New here? Click **▶ Show me** and jHive plays itself for about 40 seconds; any click or key stops it.
+The process uses about 3 to 4 GB of memory. In a four-hour test on an RTX 4090 it held 30 frames per second and grew from 2.9 GB after ten minutes to 3.6 GB. Most of that growth comes from chat: the language model remembers earlier wishes, up to a limit of 2 GB.
+
+New here? Click **▶ Show me** and jHive plays itself for less than a minute; any click or key stops it.
 
 Some things to try: choose **Push** to scatter the dots, teach the network a star, a bolt or a smile, or type "spin like a pink galaxy". Everything also works when you are alone in the room.
 
