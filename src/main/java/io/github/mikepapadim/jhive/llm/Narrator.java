@@ -18,6 +18,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import io.quarkus.logging.Log;
 import jakarta.inject.Singleton;
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -35,6 +36,10 @@ import java.util.stream.Stream;
 public class Narrator {
 
     private static final long QUIET_NANOS = TimeUnit.SECONDS.toNanos(14);
+    private static final int RETRY_SECONDS = 10;
+    /** A download that ran this long before it broke off had got somewhere: the next try goes on from there. */
+    private static final long PROGRESS_NANOS = TimeUnit.SECONDS.toNanos(30);
+    private static final int MAX_QUICK_FAILURES = 12;
     private static final String DIRECTOR = """
             You direct a swarm of glowing particles. Turn the request into JSON.
             text: the word to show, in capitals, when asked to write, spell or say one; otherwise empty.
@@ -172,14 +177,47 @@ public class Narrator {
     }
 
     private void load() {
-        try {
-            model = JinferChatModel.builder().model(config.llm().model()).contextCapacity(2048).build();
-            status("ready", config.llm().model());
-        } catch (Exception | LinkageError e) {
-            boolean refused = e.getCause() != null && String.valueOf(e.getCause().getMessage()).contains("HTTP 401");
-            Log.errorf("No LLM: %s%s", e.getMessage(), refused ? ". If your Hugging Face token has expired, start with HF_TOKEN_PATH=/dev/null" : "");
-            status("failed", config.llm().model());
+        int quickFailures = 0;
+        while (true) {
+            long began = System.nanoTime();
+            try {
+                model = JinferChatModel.builder().model(config.llm().model()).contextCapacity(2048).build();
+                status("ready", config.llm().model());
+                return;
+            } catch (Exception | LinkageError e) {
+                quickFailures = System.nanoTime() - began > PROGRESS_NANOS ? 1 : quickFailures + 1;
+                if (!connectionLost(e) || quickFailures == MAX_QUICK_FAILURES) {
+                    boolean refused = e.getCause() != null && String.valueOf(e.getCause().getMessage()).contains("HTTP 401");
+                    Log.errorf("No LLM: %s%s", e.getMessage(), refused ? ". If your Hugging Face token has expired, start with HF_TOKEN_PATH=/dev/null" : "");
+                    status("failed", config.llm().model());
+                    return;
+                }
+                Log.warnf("The download of the LLM broke off and goes on in %d s: %s", RETRY_SECONDS, e.getMessage());
+            }
+            try {
+                TimeUnit.SECONDS.sleep(RETRY_SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
         }
+    }
+
+    /** Whether trying again can help: not when the server answered with an error, or when this server is stopping. */
+    static boolean connectionLost(Throwable e) {
+        if (Thread.currentThread().isInterrupted()) {
+            return false;
+        }
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            String message = String.valueOf(t.getMessage());
+            if (message.contains("HTTP 4") || message.contains("interrupted")) {
+                return false;
+            }
+            if (t instanceof IOException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void status(String state, String name) {
