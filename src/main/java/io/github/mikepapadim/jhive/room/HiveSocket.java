@@ -110,6 +110,7 @@ public class HiveSocket {
             case "doodle" -> doodle(player, strokes(message.path("strokes")));
             case "teach" -> teach(player, message.path("label").asInt(-1));
             case "imagine" -> imagine(player, message.path("label").asInt(-1));
+            case "write" -> write(connection);
             case "chat" -> chat(player, clean(message.path("text").asString(""), 120), connection);
             default -> {
             }
@@ -143,6 +144,14 @@ public class HiveSocket {
             hive.form(frames.stream().map(f -> Shape.ofImage(f, Doodle.SIDE, 0.8f)).toList(), IMAGINE_NANOS);
             broadcast.send(Map.of("t", "imagined", "name", player.name, "label", label));
         });
+    }
+
+    /** Everyone sees the samples; only the one who asked hears that this server cannot do it. */
+    private void write(WebSocketConnection connection) {
+        boolean started = learner.write(s -> broadcast.send(Map.of("t", "writes", "step", s.step(), "text", s.text(), "done", s.done())));
+        if (!started && !learner.writing()) {
+            broadcast.sendTo(connection, Map.of("t", "writes", "available", false));
+        }
     }
 
     private void chat(Player player, String text, WebSocketConnection connection) {

@@ -29,6 +29,7 @@ import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.random.RandomGenerator;
 import java.util.stream.IntStream;
@@ -44,8 +45,16 @@ public class Learner {
     private static final String MNIST = "https://ossci-datasets.s3.amazonaws.com/mnist/";
     private static final int STEPS_PER_LESSON = 120;
     private static final int DREAMS_PER_LESSON = 200;
+    /** When the writer shows what it can do: often at first, when it learns fastest. The last is the end of its training. */
+    private static final List<Integer> SAMPLES = List.of(2, 60, 120, 180, 240, 300, 360, 440, 540, 660, 800, 1000);
+    /** Slows the writer down to about 17 seconds, so that visitors see each stage. */
+    private static final int WRITER_PAUSE_MILLIS = 10;
     private static final int LESSONS_KEPT = 64;
     private static final int TEST_IMAGES = 1024;
+
+    /** What the {@link Writer} wrote after a number of training steps. */
+    public record Sample(int step, String text, boolean done) {
+    }
 
     private sealed interface Job {
     }
@@ -54,6 +63,9 @@ public class Learner {
     }
 
     private record Lesson(List<float[]> strokes, int label) implements Job {
+    }
+
+    private record Start(Consumer<Sample> answer) implements Job {
     }
 
     private record Wish(int label, Consumer<List<float[]>> answer) implements Job {
@@ -81,6 +93,9 @@ public class Learner {
     private int dreams = 1;
     /** Taught classes that the imagination has practised. */
     private final Set<Integer> practised = new HashSet<>();
+    private Writer writer;
+    private Consumer<Sample> reader;
+    private final AtomicBoolean writing = new AtomicBoolean();
     private float loss;
     private float accuracy = -1;
 
@@ -130,6 +145,20 @@ public class Learner {
         return running && status.get("imagines") instanceof List<?> known && known.contains(label) && jobs.offer(new Wish(label, answer));
     }
 
+    /** Trains a new {@link Writer}; its samples arrive on the learner's thread. False when it cannot, or is writing already. */
+    public boolean write(Consumer<Sample> answer) {
+        if (!running || !Writer.available() || !writing.compareAndSet(false, true)) {
+            return false;
+        }
+        boolean accepted = jobs.offer(new Start(answer));
+        writing.set(accepted);
+        return accepted;
+    }
+
+    public boolean writing() {
+        return writing.get();
+    }
+
     private void run() {
         try {
             brain = new Brain(CLASSES.size());
@@ -141,7 +170,7 @@ public class Learner {
             dreaming = digits == null ? 0 : config.learn().imagineSteps();
             dreams = Math.max(1, dreaming);
             while (running) {
-                Job job = pending + dreaming > 0 ? jobs.poll() : jobs.poll(1, TimeUnit.SECONDS);
+                Job job = pending + dreaming > 0 || writer != null ? jobs.poll() : jobs.poll(1, TimeUnit.SECONDS);
                 switch (job) {
                     case Guess g -> g.answer().accept(gpu.take(() -> brain.think(Doodle.rasterise(g.strokes()))));
                     case Lesson l -> {
@@ -156,6 +185,13 @@ public class Learner {
                         }
                     }
                     case Wish w -> w.answer().accept(gpu.take(() -> imagination.imagine(w.label(), random)));
+                    case Start s -> {
+                        writer = Writer.ofJhive(SAMPLES.getLast());
+                        // Its first step compiles the plans, which takes seconds on a new machine. Without the turn, the swarm goes on.
+                        writer.train(random);
+                        writer.draft().write(random);
+                        reader = s.answer();
+                    }
                     case null -> {
                     }
                 }
@@ -163,6 +199,9 @@ public class Learner {
                     trainStep();
                 } else if (dreaming > 0) {
                     dreamStep();
+                } else if (writer != null) {
+                    writeStep();
+                    Thread.sleep(WRITER_PAUSE_MILLIS);
                 } else {
                     continue;
                 }
@@ -209,12 +248,33 @@ public class Learner {
         }
     }
 
+    private void writeStep() {
+        gpu.take(() -> writer.train(random));
+        if (!SAMPLES.contains(writer.step())) {
+            return;
+        }
+        var draft = writer.draft();
+        while (!draft.full()) {
+            // One turn for each character, so that the swarm never waits for the whole text.
+            gpu.take(() -> {
+                draft.write(random);
+                return null;
+            });
+        }
+        reader.accept(new Sample(writer.step(), draft.toString(), writer.done()));
+        if (writer.done()) {
+            writer = null;
+            reader = null;
+            writing.set(false);
+        }
+    }
+
     private void report() {
         // Halfway through, its pictures are readable.
         boolean ready = steps > 0 && dreaming <= Math.max(DREAMS_PER_LESSON, config.learn().imagineSteps() / 2);
         var known = IntStream.range(0, CLASSES.size()).filter(c -> ready && (digits != null && c < 10 || practised.contains(c))).boxed().toList();
         status = Map.of("t", "brain", "state", pending > 0 ? "learning" : "ready", "loss", loss, "steps", steps, "accuracy", accuracy,
-                "device", JitnnRuntime.device(), "taught", lessons.stream().map(Deque::size).toList(), "imagines", known);
+                "device", JitnnRuntime.device(), "taught", lessons.stream().map(Deque::size).toList(), "imagines", known, "writes", Writer.available());
         broadcast.send(status);
     }
 
