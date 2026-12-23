@@ -47,8 +47,10 @@ public class Learner {
     private static final int DREAMS_PER_LESSON = 200;
     /** When the writer shows what it can do, far enough apart for the swarm to spell a word each time. The last is the end of its training. */
     private static final List<Integer> SAMPLES = List.of(2, 120, 240, 360, 480, 640, 820, 1000);
-    /** Slows the writer down to about 17 seconds, so that visitors see each stage. */
+    /** Slows the writer down to about 20 seconds, so that visitors see each stage. */
     private static final int WRITER_PAUSE_MILLIS = 10;
+    /** The least time between two samples. */
+    private static final long SAMPLE_NANOS = 2_600_000_000L;
     private static final int LESSONS_KEPT = 64;
     private static final int TEST_IMAGES = 1024;
 
@@ -95,6 +97,7 @@ public class Learner {
     private final Set<Integer> practised = new HashSet<>();
     private Writer writer;
     private Consumer<Sample> reader;
+    private long lastSample;
     private final AtomicBoolean writing = new AtomicBoolean();
     private float loss;
     private float accuracy = -1;
@@ -249,6 +252,10 @@ public class Learner {
     }
 
     private void writeStep() {
+        // A fast GPU waits here, so that the swarm has the same time for each word.
+        if (SAMPLES.contains(writer.step() + 1) && System.nanoTime() - lastSample < SAMPLE_NANOS) {
+            return;
+        }
         gpu.take(() -> writer.train(random));
         if (!SAMPLES.contains(writer.step())) {
             return;
@@ -261,6 +268,7 @@ public class Learner {
                 return null;
             });
         }
+        lastSample = System.nanoTime();
         reader.accept(new Sample(writer.step(), SAMPLES.getLast(), draft.toString(), writer.done()));
         if (writer.done()) {
             writer = null;
