@@ -123,7 +123,13 @@ try {
   assert.deepEqual(cancelled, [['in flight', true], ['disconnect', true]]);
   assert.equal(await el('sound audio').count(), 0);
   assert.equal(await text('state'), 'Listening');
-  console.log('PASS late replies, pending queue and interrupted sentence on rejoin');
+  await page.evaluate(() => {
+    window.fetch = async () => new Response(null, {status: 429});
+    reader.receive({id: 5, text: 'busy', done: true, chars: 4});
+  });
+  assert.match(await text('voice-note'), /another tab/);
+  assert.equal(await text('caption'), 'busy');
+  console.log('PASS late replies, pending queue, interrupted sentence on rejoin and busy reader');
 
   await page.goto(host || file);
   const voices = host ? (await (await fetch(host + '/voices')).text()).split('\n').filter(Boolean) : [];
@@ -176,7 +182,7 @@ try {
         (await text('telemetry')).includes('frames/s'), 'frames and JVM');
       await until(async () => ['off', 'ready', 'failed'].includes(await text('director')), 'model status', 90000);
       console.log(await text('engine'), await text('model'), await text('telemetry'));
-      assert.match(await text('engine'), /CPU · .*particles/);
+      assert.match(await text('engine'), /^[CG]PU · .*particles$/);
       assert.match(await text('jvm'), /JDK .*heap/);
     };
     await players(0);

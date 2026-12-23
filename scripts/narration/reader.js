@@ -70,7 +70,11 @@ class Reader {
       if (!response.ok || !response.headers.get('Content-Type')?.startsWith('text/plain')) return;
       const names = (await response.text()).split('\n').filter(Boolean);
       if (!names.length) return;
-      names.forEach((name, i) => this.select.add(new Option(name.replace(/^([a-z]{2})_(.+)$/, '$2 · $1'), String(i))));
+      const labels = names.map(name => name.replace(/^[a-z]{2}_(?=.)/, '').replaceAll('_', ' ').replace(/^./, c => c.toUpperCase()));
+      labels.forEach((label, i) => {
+        const unique = labels.indexOf(label) === labels.lastIndexOf(label);
+        this.select.add(new Option(unique ? label : names[i], String(i)));
+      });
       document.getElementById('speaker').hidden = false;
       this.available = true;
       this.listen(false);
@@ -122,6 +126,7 @@ class Reader {
         method: 'POST', signal: job.abort.signal, body: this.queue.shift(),
         headers: {'Content-Type': 'text/plain', 'X-jHive-Voice': this.select.value}
       });
+      if (response.status === 429) return this.finish(job, 'The reader is busy. Check whether another tab is listening.');
       if (!response.ok || response.headers.get('Content-Type') !== 'audio/wav') throw Error('Synthesis failed');
       const bytes = await response.arrayBuffer();
       if (this.job !== job) return;
