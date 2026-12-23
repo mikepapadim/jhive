@@ -42,6 +42,8 @@ New here? Click **▶ Show me** and jHive plays itself for less than a minute; a
 
 Some things to try: choose **Push** to scatter the dots, teach the network a star, a bolt or a smile, or type "spin like a pink galaxy". Everything also works when you are alone in the room.
 
+The language model comments on what happens in the room. To hear those remarks spoken, by a second Java program on the same computer, follow [the voice guide](docs/narration.md).
+
 ## How it works
 
 <p align="center"><img src="docs/architecture.svg" width="860" alt="Browsers talk to one JVM over WebSockets. Inside it, Quarkus feeds the swarm on TornadoVM and the learner on jitNN, which share the GPU, and the narrator on jinfer, which uses the CPU."></p>
