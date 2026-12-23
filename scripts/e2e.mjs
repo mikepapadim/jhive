@@ -140,6 +140,13 @@ async function run() {
     throw new Error(`not recognised after ${LESSONS} lessons`);
   });
 
+  await check('everyone sees the same drawing before and after a lesson', async () => {
+    const again = await until(() => grace.last.again, 5000, 'no second look');
+    if (again.label !== HEART) throw new Error(`about class ${again.label}`);
+    if (best(again.probabilities) !== HEART) throw new Error('the lesson did not help');
+    return `heart ${(again.before[HEART]*100).toFixed(1)}% before, ${(again.probabilities[HEART]*100).toFixed(1)}% now`;
+  });
+
   await check('the network imagines a digit', async () => {
     const known = await until(() => ada.last.brain?.imagines?.length && ada.last.brain.imagines, 60_000, 'it is not ready to imagine');
     const before = grace.last.imagined;

@@ -78,28 +78,26 @@ const on = {
   },
   imagined(m) { pulse('jitnn'); line(m.name, 40, `asked the network to imagine a ${state.classes[m.label]}`); },
   guess(m) {
-    pulse('jitnn');
-    const best = m.probabilities.indexOf(Math.max(...m.probabilities));
-    [...$('classes').querySelectorAll('button')].forEach((b, i) => {
-      b.querySelector('i').style.setProperty('--p', m.probabilities[i].toFixed(3));
-      b.classList.toggle('best', i === best);
-    });
-    const side = state.mapSide, max = Math.max(...m.maps, .01);
-    [...$('maps').children].forEach((c, k) => {
-      const g = c.getContext('2d'), image = g.createImageData(side, side);
-      for (let i = 0; i < side*side; i++) {
-        const v = m.maps[k*side*side+i]/max;
-        image.data.set([255*Math.min(1, v*1.5), 180*v, 84*v*v, 255*Math.min(1, v*2)], i*4);
-      }
-      g.putImageData(image, 0, 0);
-    });
-    if (m.player === state.me) { canTeach(false); canTeach(true); }
+    show(m);
+    if (m.player === state.me) { $('again').hidden = true; canTeach(false); canTeach(true); }
+  },
+  // The same drawing before and after a lesson about it.
+  again(m) {
+    if (!state.canTeach) show(m);
+    const percent = p => p > .999 ? 'over 99.9%' : p < .001 ? 'under 0.1%' : `${(100*p).toFixed(1)}%`;
+    const row = (when, p) => {
+      const top = p.indexOf(Math.max(...p)), line = document.createElement('p'), b = document.createElement('b');
+      b.textContent = state.classes[top]; b.className = top === m.label ? 'right' : '';
+      line.append(`${when}: `, b, ` (${top === m.label ? '' : `${state.classes[m.label]} `}${percent(p[m.label])})`); return line;
+    };
+    $('written').hidden = true; // The panel has room for one of the two; the next sample brings it back.
+    $('again').replaceChildren('The same drawing', row('Before', m.before), row('Now', m.probabilities)); $('again').hidden = false;
   },
   // What the tiny GPT writes after some training steps, with the word that the swarm spells.
   writes(m) {
     if (m.available === false) { $('writer').hidden = true; return; }
     pulse('jitnn');
-    $('written').hidden = false; $('write').disabled = !m.done;
+    $('again').hidden = true; $('written').hidden = false; $('write').disabled = !m.done;
     $('write').textContent = m.done ? 'Teach a new one' : 'It is learning';
     $('write-step').textContent = `step ${m.step.toLocaleString('en')} of ${m.of.toLocaleString('en')}`;
     const text = m.text.trimEnd().replace(/^ +/gm, s => s.slice(s.length/2)); // Half the indentation fits the panel better.
@@ -137,6 +135,24 @@ const on = {
   },
 };
 
+// Shows what the network thinks of a drawing: its guess and its first layer.
+function show(m) {
+  pulse('jitnn');
+  const best = m.probabilities.indexOf(Math.max(...m.probabilities));
+  [...$('classes').querySelectorAll('button')].forEach((b, i) => {
+    b.querySelector('i').style.setProperty('--p', m.probabilities[i].toFixed(3));
+    b.classList.toggle('best', i === best);
+  });
+  const side = state.mapSide, max = Math.max(...m.maps, .01);
+  [...$('maps').children].forEach((c, k) => {
+    const g = c.getContext('2d'), image = g.createImageData(side, side);
+    for (let i = 0; i < side*side; i++) {
+      const v = m.maps[k*side*side+i]/max;
+      image.data.set([255*Math.min(1, v*1.5), 180*v, 84*v*v, 255*Math.min(1, v*2)], i*4);
+    }
+    g.putImageData(image, 0, 0);
+  });
+}
 // Lights up a framework's logo when it has just done something.
 function pulse(id) {
   const row = $(`k-${id}`); row.classList.add('on');
