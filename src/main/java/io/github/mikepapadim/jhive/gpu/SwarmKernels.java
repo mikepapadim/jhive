@@ -30,7 +30,11 @@ public final class SwarmKernels {
     public static final int P_EXPOSURE = 6;
     public static final int P_PULL = 7;
     public static final int P_GRAVITY = 8;
-    public static final int PARAMS = 9;
+    /** The particles from this one up to {@link #P_RENEW_END} start again this frame, at a place that {@link #P_RENEW_SEED} picks. */
+    public static final int P_RENEW = 9;
+    public static final int P_RENEW_END = 10;
+    public static final int P_RENEW_SEED = 11;
+    public static final int PARAMS = 12;
 
     /** Physics steps per frame. */
     public static final int SUBSTEPS = 4;
@@ -97,7 +101,18 @@ public final class SwarmKernels {
         float time = params.get(P_TIME);
         float flow = params.get(P_FLOW);
 
-        // Two octaves of a stream-function flow: no sources or sinks, so the swarm never clumps on its own.
+        // Gravity and drag slowly gather everything on one point, and nothing pushes it apart. New starts refill the world.
+        if (i >= (int) params.get(P_RENEW) && i < (int) params.get(P_RENEW_END)) {
+            int born = (i + (int) params.get(P_RENEW_SEED) * 0x632BE5AB) * 0x9E3779B1;
+            born = (born ^ (born >>> 15)) * 0x85EBCA6B;
+            born = born ^ (born >>> 13);
+            x = (born & 0xFFFF) / 65536.0f * aspect;
+            y = (born >>> 16) / 65536.0f;
+            vx = 0.0f;
+            vy = 0.0f;
+        }
+
+        // Two octaves of a stream-function flow: no sources or sinks, so it does not clump the swarm by itself.
         float sx = x * 5.0f + time * 0.23f;
         float sy = y * 6.0f - time * 0.19f;
         float tx = x * 13.0f - time * 0.41f;

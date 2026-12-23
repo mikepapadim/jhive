@@ -32,6 +32,8 @@ import java.util.zip.Deflater;
 @Singleton
 public class Hive {
 
+    /** How long a particle moves before it starts again somewhere else. Without this, a calm swarm shrinks to a point in three minutes. */
+    private static final float LIFE_SECONDS = 30;
     private static final float PULL = 42f;
     private static final long SHAPE_NANOS = Duration.ofSeconds(9).toNanos();
     private static final long TURN_NANOS = Duration.ofSeconds(5).toNanos();
@@ -302,6 +304,8 @@ public class Hive {
             }
         }
         swarm.physics(dt, time, drag, flow, gravity);
+        // A held shape and a frozen swarm keep every particle.
+        swarm.renew(shaped || scene.mood().equals("freeze") ? 0 : dt / LIFE_SECONDS);
         swarm.form(shape, PULL);
     }
 
