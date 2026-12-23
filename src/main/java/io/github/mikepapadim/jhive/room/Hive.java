@@ -46,6 +46,7 @@ public class Hive {
     private final Map<String, Player> players = new ConcurrentHashMap<>();
     private volatile boolean running;
     private volatile Held held = new Held(List.of(Shape.NONE), 0, 1);
+    private volatile Held spelled;
     private volatile Scene scene = Scene.DEFAULT;
     private volatile long sceneUntil = Long.MAX_VALUE;
     private volatile Map<String, Object> engine = Map.of("t", "engine", "state", "compiling");
@@ -136,6 +137,14 @@ public class Hive {
     /** Turns a drawing into its constellation after a while. */
     public void form(Shape drawing, Shape constellation) {
         form(List.of(drawing, constellation), TURN_NANOS);
+    }
+
+    /** Spells words one after the other, until somebody asks the swarm for something else. */
+    public void spell(String word, boolean first) {
+        if (first || held == spelled) {
+            form(StrokeFont.write(word));
+            spelled = held;
+        }
     }
 
     public void play(Scene next) {

@@ -32,6 +32,13 @@ class WriterTest {
     }
 
     @Test
+    void picksTheFirstOfTheLongestWordsThatFit() {
+        assertEquals("return", Writer.word("return SwarmKernels.of(random);", 8));
+        assertEquals("brain", Writer.word("brain(\"scene\")", 8));
+        assertEquals("", Writer.word("1 + 2;\n", 8));
+    }
+
+    @Test
     void readsJhivesOwnSource() {
         String source = Writer.source();
         assertTrue(source.contains("public final class SwarmKernels"));

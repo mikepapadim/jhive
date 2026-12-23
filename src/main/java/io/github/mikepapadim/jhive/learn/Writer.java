@@ -106,6 +106,15 @@ public final class Writer {
         return value;
     }
 
+    /** The first of the longest words of at most {@code max} letters in a text; empty when it has no such word. */
+    public static String word(String text, int max) {
+        String longest = "";
+        for (String word : text.split("[^A-Za-z]+")) {
+            longest = word.length() <= max && word.length() > longest.length() ? word : longest;
+        }
+        return longest;
+    }
+
     /** Starts a new text, which begins on a new line. */
     public Draft draft() {
         return new Draft();

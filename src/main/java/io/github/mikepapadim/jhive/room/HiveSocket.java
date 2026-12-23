@@ -8,6 +8,7 @@ import io.github.mikepapadim.jhive.gpu.Swarm;
 import io.github.mikepapadim.jhive.learn.Brain;
 import io.github.mikepapadim.jhive.learn.Doodle;
 import io.github.mikepapadim.jhive.learn.Learner;
+import io.github.mikepapadim.jhive.learn.Writer;
 import io.github.mikepapadim.jhive.llm.Narrator;
 import io.quarkus.logging.Log;
 import io.quarkus.websockets.next.OnClose;
@@ -21,6 +22,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
@@ -33,6 +35,8 @@ public class HiveSocket {
     /** How long the swarm shows each step from noise to picture. */
     private static final long IMAGINE_NANOS = 180_000_000;
     private static final int MAX_STROKES = 40;
+    /** In letters; the swarm can show this many clearly. */
+    private static final int LONGEST_WORD = 8;
     private static final AtomicInteger IDS = new AtomicInteger();
 
     private final Hive hive;
@@ -146,9 +150,14 @@ public class HiveSocket {
         });
     }
 
-    /** Everyone sees the samples; only the one who asked hears that this server cannot do it. */
+    /** Everyone sees the samples, and the swarm spells a word from each. Only the one who asked hears that this server cannot do it. */
     private void write(WebSocketConnection connection) {
-        boolean started = learner.write(s -> broadcast.send(Map.of("t", "writes", "step", s.step(), "text", s.text(), "done", s.done())));
+        var first = new AtomicBoolean(true);
+        boolean started = learner.write(s -> {
+            String word = Writer.word(s.text(), LONGEST_WORD);
+            hive.spell(word, first.getAndSet(false));
+            broadcast.send(Map.of("t", "writes", "step", s.step(), "of", s.of(), "text", s.text(), "word", word, "done", s.done()));
+        });
         if (!started && !learner.writing()) {
             broadcast.sendTo(connection, Map.of("t", "writes", "available", false));
         }

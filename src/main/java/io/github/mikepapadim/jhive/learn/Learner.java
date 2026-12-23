@@ -45,15 +45,15 @@ public class Learner {
     private static final String MNIST = "https://ossci-datasets.s3.amazonaws.com/mnist/";
     private static final int STEPS_PER_LESSON = 120;
     private static final int DREAMS_PER_LESSON = 200;
-    /** When the writer shows what it can do: often at first, when it learns fastest. The last is the end of its training. */
-    private static final List<Integer> SAMPLES = List.of(2, 60, 120, 180, 240, 300, 360, 440, 540, 660, 800, 1000);
+    /** When the writer shows what it can do, far enough apart for the swarm to spell a word each time. The last is the end of its training. */
+    private static final List<Integer> SAMPLES = List.of(2, 120, 240, 360, 480, 640, 820, 1000);
     /** Slows the writer down to about 17 seconds, so that visitors see each stage. */
     private static final int WRITER_PAUSE_MILLIS = 10;
     private static final int LESSONS_KEPT = 64;
     private static final int TEST_IMAGES = 1024;
 
     /** What the {@link Writer} wrote after a number of training steps. */
-    public record Sample(int step, String text, boolean done) {
+    public record Sample(int step, int of, String text, boolean done) {
     }
 
     private sealed interface Job {
@@ -261,7 +261,7 @@ public class Learner {
                 return null;
             });
         }
-        reader.accept(new Sample(writer.step(), draft.toString(), writer.done()));
+        reader.accept(new Sample(writer.step(), SAMPLES.getLast(), draft.toString(), writer.done()));
         if (writer.done()) {
             writer = null;
             reader = null;

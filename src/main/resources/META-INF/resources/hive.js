@@ -73,6 +73,7 @@ const on = {
     $('k-net').textContent = {off: 'Network off', starting: 'Network starting', failed: 'Network stopped'}[m.state] ?? `${m.state === 'learning' ? 'Learning' : 'Trained'}, step ${m.steps}${m.accuracy >= 0 ? `, ${(m.accuracy*100).toFixed(0)}% right` : ''}`;
     if (m.state === 'learning') pulse('jitnn');
     if (m.imagines) { state.imagines = m.imagines; canTeach(state.canTeach); }
+    if (m.writes !== undefined) $('writer').hidden = !m.writes;
     $('brain-state').textContent = {off: 'off', starting: 'starting', failed: 'stopped, see the server log'}[m.state] ?? `${m.state === 'learning' ? 'learning' : 'trained'}, step ${m.steps}${accuracy}`;
   },
   imagined(m) { pulse('jitnn'); line(m.name, 40, `asked the network to imagine a ${state.classes[m.label]}`); },
@@ -93,6 +94,18 @@ const on = {
       g.putImageData(image, 0, 0);
     });
     if (m.player === state.me) { canTeach(false); canTeach(true); }
+  },
+  // What the tiny GPT writes after some training steps, with the word that the swarm spells.
+  writes(m) {
+    if (m.available === false) { $('writer').hidden = true; return; }
+    pulse('jitnn');
+    $('written').hidden = false; $('write').disabled = !m.done;
+    $('write').textContent = m.done ? 'Teach a new one' : 'It is learning';
+    $('write-step').textContent = `step ${m.step.toLocaleString('en')} of ${m.of.toLocaleString('en')}`;
+    const text = m.text.trimEnd().replace(/^ +/gm, s => s.slice(s.length/2)); // Half the indentation fits the panel better.
+    const at = m.word ? text.search(new RegExp(`(?<![A-Za-z])${m.word}(?![A-Za-z])`)) : -1;
+    const word = Object.assign(document.createElement('b'), {textContent: m.word});
+    $('write-text').replaceChildren(...at < 0 ? [text] : [text.slice(0, at), word, text.slice(at + m.word.length)]);
   },
   taught(m) { line(m.name, 40, `taught the network a new ${state.classes[m.label]}`); },
   scene(m) {
@@ -194,6 +207,7 @@ async function xray() {
 }
 function about() { $('about').open ? $('about').close() : $('xray').open || $('about').showModal(); }
 $('about-open').onclick = about; $('about-close').onclick = () => $('about').close();
+$('write').onclick = () => { $('write').disabled = true; $('write').textContent = 'Starting'; send({t: 'write'}); };
 $('xray-open').onclick = xray; $('xray-close').onclick = () => $('xray').close();
 
 let moved = 0, finish;
