@@ -150,6 +150,12 @@ async function run() {
     if (grace.last.imagined.label !== known.at(-1)) throw new Error(`imagined class ${grace.last.imagined.label}`);
     return `class ${known.at(-1)} of ${known.length} known`;
   });
+  await check('the small GPT learns to write', async () => {
+    if (!ada.last.brain.writes) return 'skipped: it needs a GPU';
+    await ada.page.evaluate(() => { const s = new WebSocket(`ws://${location.host}/hive`); s.onopen = () => s.send('{"t":"write"}'); });
+    await until(() => grace.last.writes?.done, 45_000, 'it did not finish');
+    return JSON.stringify(grace.last.writes.text.trim().slice(0, 60));
+  });
   await check('the tour starts, and a key ends it', async () => {
     const caption = () => ada.page.locator('#caption').textContent();
     await ada.page.locator('#tour').click();

@@ -16,6 +16,7 @@ A web page full of glowing dots, the *swarm*, that you and your friends play wit
 | Draw a heart | The dots form a heart, then a constellation, and a small neural network guesses what you drew | Java runs a neural network on the same GPU |
 | Click a number in the network's panel | A cloud of noise tightens into a digit that nobody drew | A small diffusion model, trained in the same JVM while you watch, imagines it. Teach it a heart, and it can imagine that too |
 | Tell it "that was a heart" | It practises, and gets better at hearts | Java also *trains* the network, while you play |
+| Click "Teach a tiny GPT to write" (needs a GPU) | Random letters turn into something like Java within half a minute, and the dots spell its words | A small language model learns from scratch, from the source code of the program you are looking at |
 | Type "write JAVA in gold" | The dots turn gold and spell JAVA | Java runs a language model (LLM), which turns your words into instructions for the dots |
 | Press X | You see the code that moves the dots | The GPU code is generated from ordinary Java |
 

@@ -124,6 +124,15 @@ class HiveSocketTest {
     }
 
     @Test
+    void saysThatWritingNeedsAGpu() throws Exception {
+        var browser = new Browser();
+        var socket = connect(browser);
+        socket.sendText("{\"t\":\"write\"}", true).join();
+        assertTrue(browser.await(m -> m.contains("\"t\":\"writes\"")).contains("\"available\":false"));
+        socket.abort();
+    }
+
+    @Test
     void nonsenseDoesNotCloseTheConnection() throws Exception {
         var browser = new Browser();
         var socket = connect(browser);
