@@ -121,7 +121,7 @@ public class Narrator {
         });
     }
 
-    /** Streams a remark about {@code event} to the room, unless it spoke a moment ago. */
+    /** Streams a remark about {@code event} to the room, unless it spoke a moment ago. Leave names out: the model guesses a gender from them. */
     public void comment(String event) {
         submit(() -> {
             if (System.nanoTime() - lastSpoke < QUIET_NANOS) {
@@ -139,6 +139,7 @@ public class Narrator {
 
                 @Override
                 public void onCompleteResponse(ChatResponse response) {
+                    broadcast.send(Map.of("t", "say", "id", id, "text", "", "done", true));
                     done.complete(null);
                 }
 
