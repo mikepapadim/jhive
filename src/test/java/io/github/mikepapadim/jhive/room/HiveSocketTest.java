@@ -16,12 +16,14 @@ import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.zip.InflaterInputStream;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 @QuarkusTest
@@ -33,6 +35,8 @@ class HiveSocketTest {
     HiveSocket sockets;
     @Inject
     Hive hive;
+
+    private final List<WebSocket> opened = new ArrayList<>();
 
     private static final class Browser implements WebSocket.Listener {
         final BlockingQueue<String> texts = new LinkedBlockingQueue<>();
@@ -77,8 +81,16 @@ class HiveSocketTest {
     }
 
     private WebSocket connect(Browser browser) {
-        return HttpClient.newHttpClient().newWebSocketBuilder()
+        var socket = HttpClient.newHttpClient().newWebSocketBuilder()
                 .buildAsync(URI.create(endpoint.toString().replaceFirst("^http", "ws")), browser).join();
+        opened.add(socket);
+        return socket;
+    }
+
+    /** Also after a failure, because other tests expect an empty room. */
+    @AfterEach
+    void disconnect() {
+        opened.forEach(WebSocket::abort);
     }
 
     @Test
@@ -96,8 +108,6 @@ class HiveSocketTest {
         a.sendText("{\"t\":\"chat\",\"text\":\"hello\"}", true).join();
         duke.await(m -> m.contains("\"chat\"") && m.contains("hello"));
         ada.await(m -> m.contains("\"busy\""));
-        a.abort();
-        d.abort();
     }
 
     @Test
@@ -129,7 +139,6 @@ class HiveSocketTest {
         var socket = connect(browser);
         socket.sendText("{\"t\":\"write\"}", true).join();
         assertTrue(browser.await(m -> m.contains("\"t\":\"writes\"")).contains("\"available\":false"));
-        socket.abort();
     }
 
     @Test
@@ -142,6 +151,5 @@ class HiveSocketTest {
         }
         socket.sendText("{\"t\":\"name\",\"name\":\"Still here\"}", true).join();
         browser.await(m -> m.contains("Still here"));
-        socket.abort();
     }
 }

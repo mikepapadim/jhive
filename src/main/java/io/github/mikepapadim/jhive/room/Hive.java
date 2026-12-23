@@ -295,9 +295,10 @@ public class Hive {
             drag = 0.86f;
         }
         for (Player p : players.values()) {
-            if (p.active) {
-                float strength = p.down ? 0.55f : 0.05f;
-                swarm.attract(p.x, p.y, p.push ? -strength : strength, p.down ? 0.25f : 0.02f);
+            var cursor = p.cursor;
+            if (cursor.active()) {
+                float strength = cursor.down() ? 0.55f : 0.05f;
+                swarm.attract(cursor.x(), cursor.y(), cursor.push() ? -strength : strength, cursor.down() ? 0.25f : 0.02f);
             }
         }
         swarm.physics(dt, time, drag, flow, gravity);
