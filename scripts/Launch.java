@@ -25,7 +25,7 @@ import java.util.zip.ZipInputStream;
  */
 class Launch {
 
-    static final String VERSION = "0.4.0";
+    static final String VERSION = "0.4.1";
     static final String RELEASE = "https://github.com/mikepapadim/jhive/releases/download/v" + VERSION + "/";
 
     static final String HELP = """
