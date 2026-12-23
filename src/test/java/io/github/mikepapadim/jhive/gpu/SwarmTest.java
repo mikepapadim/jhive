@@ -77,6 +77,40 @@ class SwarmTest {
         assertTrue(spread(swarm) < before * 0.6, before + " to " + spread(swarm));
     }
 
+    @Test
+    void aSwarmGatheredOnOnePointSpreadsAgain() {
+        var swarm = new CpuSwarm(8192);
+        double before = spread(swarm);
+        for (int life = 0; life < 2; life++) {
+            for (int i = 0; i < swarm.count(); i++) {
+                swarm.particles.set(i * 4, 0.3f);
+                swarm.particles.set(i * 4 + 1, 0.3f);
+            }
+            swarm.physics(1 / 30f, 0, 1, 0, 0);
+            swarm.renew(0);
+            swarm.step();
+            assertEquals(swarm.count(), at(swarm, 0.3f, 0.3f));
+            for (int i = 0; i < 10; i++) {
+                assertEquals(swarm.count() * (10 - i) / 10.0, at(swarm, 0.3f, 0.3f), 10);
+                swarm.renew(0.1f);
+                swarm.step();
+            }
+            // Rounding leaves a few for the next frame.
+            swarm.renew(0.1f);
+            swarm.step();
+            assertEquals(0, at(swarm, 0.3f, 0.3f));
+            assertEquals(before, spread(swarm), 0.02);
+        }
+    }
+
+    private static int at(Swarm swarm, float x, float y) {
+        int n = 0;
+        for (int i = 0; i < swarm.count(); i++) {
+            n += swarm.particles.get(i * 4) == x && swarm.particles.get(i * 4 + 1) == y ? 1 : 0;
+        }
+        return n;
+    }
+
     private static double spread(Swarm swarm) {
         double sum = 0;
         for (int i = 0; i < swarm.count(); i++) {
@@ -102,6 +136,7 @@ class SwarmTest {
                     s.attract(0.9f, 0.4f, 0.4f, 0.2f);
                     s.form(StrokeFont.write("GPU"), 42f);
                     s.physics(1 / 30f, i / 30f, 0.9f, 0.1f, 2);
+                    s.renew(0.05f);
                 }
                 g = gpu.step();
                 c = cpu.step();

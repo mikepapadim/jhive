@@ -46,6 +46,7 @@ public final class CpuSwarm extends Swarm {
             params.set(SwarmKernels.P_GRAVITY, round & 1);
             params.set(SwarmKernels.P_ATTRACTORS, (round >> 1 & 1) * 3);
             params.set(SwarmKernels.P_SEGMENTS, (round >> 2 & 1) * 4);
+            params.set(SwarmKernels.P_RENEW_END, round >> 3 & 1);
             for (int i = 0; i < n; i++) {
                 // Half of them start fast enough to leave the world on one of its four sides.
                 float speed = (i & 1) * 200;

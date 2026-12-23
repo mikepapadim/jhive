@@ -23,6 +23,8 @@ public abstract sealed class Swarm implements AutoCloseable permits GpuSwarm, Cp
     protected final FloatArray attractors = new FloatArray(MAX_ATTRACTORS * SwarmKernels.ATTRACTOR_STRIDE);
     protected final FloatArray params = new FloatArray(SwarmKernels.PARAMS);
     private int attractorCount;
+    private int renewed;
+    private int rounds;
 
     protected Swarm(int requested) {
         count = Math.max(1, Math.ceilDiv(requested, GRANULARITY)) * GRANULARITY;
@@ -53,6 +55,19 @@ public abstract sealed class Swarm implements AutoCloseable permits GpuSwarm, Cp
         params.set(SwarmKernels.P_TIME, time);
         params.set(SwarmKernels.P_DRAG, (float) Math.pow(drag, 1.0 / SwarmKernels.SUBSTEPS));
         params.set(SwarmKernels.P_FLOW, flow);
+    }
+
+    /** Starts the next {@code share} of the particles again, each at a random place. */
+    public final void renew(float share) {
+        int from = renewed;
+        int to = Math.min(count, from + Math.round(count * share));
+        params.set(SwarmKernels.P_RENEW, from);
+        params.set(SwarmKernels.P_RENEW_END, to);
+        params.set(SwarmKernels.P_RENEW_SEED, rounds);
+        renewed = to % count;
+        if (to == count) {
+            rounds = (rounds + 1) & 0xFFFF;
+        }
     }
 
     public final void clearAttractors() {
