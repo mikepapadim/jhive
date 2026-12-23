@@ -20,6 +20,10 @@ A web page full of glowing dots, the *swarm*, that you and your friends play wit
 | Type "write JAVA in gold" | The dots turn gold and spell JAVA | Java runs a language model (LLM), which turns your words into instructions for the dots |
 | Press X | You see the code that moves the dots | The GPU code is generated from ordinary Java |
 
+<p align="center"><img src="docs/tiny-gpt.gif" width="720" alt="A golden galaxy of particles spells what a tiny GPT writes while it learns: QcwQnkW, ghoorre, itetese, Swarm, String, nuntime, longesor and private. A panel shows the text around each word."></p>
+
+<p align="center"><sub>The tiny GPT learns to write from jHive's own source, and the dots spell one word from each sample. One run on an RTX 3070 with 1,048,576 particles, played about twice as fast.</sub></p>
+
 **The point:** a simulation, a neural network, a language model and a live website usually take several programs in several languages. Here they are one Java program on one computer, and nothing you type or draw goes to a cloud service.
 
 ## Try it
