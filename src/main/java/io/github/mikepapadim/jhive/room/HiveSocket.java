@@ -101,7 +101,7 @@ public class HiveSocket {
                 String name = clean(message.path("name").asString(""), 16);
                 if (!name.isEmpty()) {
                     player.name = name;
-                    narrator.comment(name + " joined the room");
+                    narrator.comment("A visitor joined the room");
                 }
             }
             case "move" -> {
@@ -141,7 +141,7 @@ public class HiveSocket {
         player.doodle = List.of();
         String what = Learner.CLASSES.get(label);
         broadcast.send(Map.of("t", "taught", "name", player.name, "label", label));
-        narrator.comment(player.name + " taught the neural network to recognise a drawing of: " + what);
+        narrator.comment("A visitor taught the neural network to recognise a drawing of: " + what);
     }
 
     private void imagine(Player player, int label) {
