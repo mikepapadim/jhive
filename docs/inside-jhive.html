@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inside jHive · Follow a prompt and hear the room</title>
+  <link rel="icon" href="jhive-logo.svg">
+  <link rel="stylesheet" href="../scripts/narration/inside.css">
+  <script defer src="variations/sky.js"></script>
+  <script defer src="variations/room.js"></script>
+  <script defer src="../scripts/narration/reader.js"></script>
+  <script defer src="../scripts/narration/inside.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="jhive-logo.svg" width="36" height="36" alt=""> jHive <span>Inside the JVM</span></div>
+    <form id="connect">
+      <label for="port">Local port</label>
+      <input id="port" type="number" value="18219" min="1" max="65535" required>
+      <button>Join room</button>
+    </form>
+    <button id="leave" hidden>Leave room</button>
+  </header>
+  <main>
+    <div class="show">
+      <section aria-label="Swarm">
+        <div class="stage">
+          <canvas id="sky" width="1080" height="720" tabindex="0" aria-label="Particle sky" aria-describedby="hint"></canvas>
+          <div class="hud">
+            <span id="source">Browser illustration</span>
+            <button id="still" hidden>Latest frame</button>
+            <button id="pause" aria-label="Pause motion">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4v12m8-12v12"/></svg>
+            </button>
+          </div>
+          <span id="hint">Drag or use arrows to turn</span>
+        </div>
+        <div class="readings"><span id="engine">Local preview</span><span id="telemetry">No room connected</span></div>
+      </section>
+      <section class="voice" aria-labelledby="narration">
+        <div class="heading">
+          <h2 id="narration">Room commentary</h2>
+          <div id="speaker" hidden>
+            <label for="voice" class="sr">Local voice</label>
+            <select id="voice"></select>
+            <button id="listen" aria-pressed="false">Turn voice on</button>
+          </div>
+        </div>
+        <blockquote id="caption" aria-live="polite" aria-atomic="true">Try a sample caption or join a room for live commentary.</blockquote>
+        <div id="playback" hidden>
+          <canvas id="wave" width="840" height="52" aria-label="Speech waveform"></canvas>
+          <button id="play" hidden>Play clip</button>
+        </div>
+        <div class="meta"><span id="state">Captions only</span><span id="duration"></span></div>
+        <p id="voice-note">Open this page through ReadRoom to enable local voices.</p>
+        <button id="sample">Try a sample caption</button>
+        <form id="introduce" hidden>
+          <label for="name">Name shared with the room</label>
+          <input id="name" value="Ada" placeholder="Display name" maxlength="16" required autocomplete="off">
+          <button>Introduce me</button>
+        </form>
+        <span id="sound" hidden></span>
+      </section>
+    </div>
+
+    <section class="guide" aria-labelledby="title">
+      <div class="heading"><span id="mode">Scripted example</span><span id="director">Offline</span></div>
+      <h1 id="title">Inside a prompt<span>.</span></h1>
+      <p id="lead">Try a scripted scene here or join a local room to ask the language model.</p>
+      <form id="direct">
+        <label for="example">Example prompt</label>
+        <select id="example">
+          <option>Spin like a galaxy</option>
+          <option>Write JAVA in gold</option>
+          <option>Freeze in blue</option>
+        </select>
+        <label for="request" hidden>Prompt shared with the room</label>
+        <input id="request" value="Spin like a galaxy" maxlength="120" autocomplete="off" disabled hidden required>
+        <button class="primary">Run example</button>
+      </form>
+      <p id="notice" role="status"></p>
+      <ol aria-label="How the scene reaches the swarm" aria-live="polite">
+        <li><img src="../src/main/resources/META-INF/resources/logos/langchain4j.png" alt="">
+          <div><h3>LangChain4j</h3><span id="ask">Build a chat request from your words.</span></div></li>
+        <li><img src="../src/main/resources/META-INF/resources/logos/jinfer.png" alt="">
+          <div><h3>jinfer <small id="time"></small></h3><span id="answer">Choose a mood, colour and optional word.</span></div></li>
+        <li><img id="solver-logo" src="../src/main/resources/META-INF/resources/logos/quarkus.svg" alt="">
+          <div><h3 id="solver">Swarm</h3><span id="result">Move the particles and stream the frames.</span></div></li>
+      </ol>
+      <div class="separate">
+        <img src="../src/main/resources/META-INF/resources/logos/jitnn.svg" alt="">
+        <div><h3>jitNN <small id="brain"></small></h3><p>A separate neural network recognises drawings in the main app.</p></div>
+      </div>
+    </section>
+    <noscript>Enable JavaScript to run the tour.</noscript>
+  </main>
+  <footer>
+    <span id="model">No language model running on this page.</span>
+    <span id="jvm"></span>
+  </footer>
+</body>
+</html>
