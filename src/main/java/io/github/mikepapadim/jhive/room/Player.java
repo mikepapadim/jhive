@@ -1,10 +1,15 @@
 package io.github.mikepapadim.jhive.room;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import java.util.List;
 
 /** One browser. The socket's thread writes the cursor; the swarm's thread reads it. */
 public final class Player {
+
+    record Cursor(float x, float y, boolean down, @JsonIgnore boolean push, boolean active) {
+    }
 
     @JsonProperty
     final int id;
@@ -12,15 +17,9 @@ public final class Player {
     final int hue;
     @JsonProperty
     volatile String name;
-    @JsonProperty
-    volatile float x;
-    @JsonProperty
-    volatile float y;
-    @JsonProperty
-    volatile boolean down;
-    @JsonProperty
-    volatile boolean active;
-    volatile boolean push;
+    /** Replaced as a whole, so that nobody sees a new position with an old button. */
+    @JsonUnwrapped
+    volatile Cursor cursor = new Cursor(0, 0, false, false, false);
     /** The last doodle, kept so that the player can say what it was. */
     volatile List<float[]> doodle = List.of();
 

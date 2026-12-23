@@ -104,13 +104,8 @@ public class HiveSocket {
                     narrator.comment("A visitor joined the room");
                 }
             }
-            case "move" -> {
-                player.x = bounded(message.path("x"), Swarm.ASPECT);
-                player.y = bounded(message.path("y"), 1);
-                player.down = message.path("down").asBoolean(false);
-                player.push = message.path("push").asBoolean(false);
-                player.active = message.path("active").asBoolean(true);
-            }
+            case "move" -> player.cursor = new Player.Cursor(bounded(message.path("x"), Swarm.ASPECT), bounded(message.path("y"), 1),
+                    message.path("down").asBoolean(false), message.path("push").asBoolean(false), message.path("active").asBoolean(true));
             case "doodle" -> doodle(player, strokes(message.path("strokes")));
             case "teach" -> teach(player, message.path("label").asInt(-1));
             case "imagine" -> imagine(player, message.path("label").asInt(-1));
